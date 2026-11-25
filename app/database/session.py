@@ -1,7 +1,7 @@
 """SQLAlchemy engine construction and synchronous session management."""
 
 from collections.abc import Generator
-import sqlite3
+from sqlite3 import Connection
 from typing import Any
 
 from sqlalchemy import create_engine, event
@@ -12,7 +12,7 @@ from app.core.config import get_settings
 
 
 def _enable_sqlite_foreign_keys(
-    dbapi_connection: sqlite3.Connection,
+    dbapi_connection: Connection,
     connection_record: Any,
 ) -> None:
     """Enable SQLite foreign-key enforcement on each new DBAPI connection."""
