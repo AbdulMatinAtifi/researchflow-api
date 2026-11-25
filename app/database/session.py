@@ -1,33 +1,75 @@
-"""SQLAlchemy engine and session dependency."""
+"""SQLAlchemy engine construction and synchronous session management."""
 
+import sqlite3
 from collections.abc import Generator
+from typing import Any
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine, URL, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 
-settings = get_settings()
-connect_args = (
-    {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-)
 
-engine = create_engine(
-    settings.database_url,
-    connect_args=connect_args,
-    pool_pre_ping=True,
-)
-SessionLocal = sessionmaker(
-    bind=engine,
-    autoflush=False,
-    autocommit=False,
-)
+def _enable_sqlite_foreign_keys(
+    dbapi_connection: sqlite3.Connection,
+    connection_record: Any,
+) -> None:
+    """Enable SQLite foreign-key enforcement on each new DBAPI connection."""
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys=ON")
+    finally:
+        cursor.close()
+
+
+def build_engine(
+    database_url: str | URL | None = None,
+    **engine_options: Any,
+) -> Engine:
+    """Build an engine using shared project defaults and SQLite safeguards."""
+    resolved_url = database_url or get_settings().database_url
+    options = dict(engine_options)
+    options.setdefault("pool_pre_ping", True)
+
+    if make_url(resolved_url).get_backend_name() == "sqlite":
+        connect_args = dict(options.pop("connect_args", {}))
+        connect_args.setdefault("check_same_thread", False)
+        options["connect_args"] = connect_args
+
+        database_engine = create_engine(resolved_url, **options)
+        event.listen(database_engine, "connect", _enable_sqlite_foreign_keys)
+        return database_engine
+
+    return create_engine(resolved_url, **options)
+
+
+def build_session_factory(
+    bind: Engine,
+    *,
+    session_class: type[Session] = Session,
+) -> sessionmaker[Session]:
+    """Create a synchronous session factory with consistent transaction defaults."""
+    return sessionmaker(
+        bind=bind,
+        class_=session_class,
+        autoflush=False,
+        autocommit=False,
+        expire_on_commit=False,
+    )
+
+
+engine = build_engine()
+SessionLocal = build_session_factory(engine)
 
 
 def get_db() -> Generator[Session, None, None]:
-    """Yield a database session and always close it after use."""
+    """Yield a session, roll back failures, and always release its resources."""
     database = SessionLocal()
     try:
         yield database
+    except BaseException:
+        database.rollback()
+        raise
     finally:
         database.close()
