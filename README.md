@@ -3,9 +3,8 @@
 A modular RESTful API for managing research projects, tasks, and experimental
 records, built with Python and FastAPI.
 
-> **Project status:** Part 1 — initial application foundation. The current release
-> includes configuration, database wiring, a health endpoint, tests, and CI. Project,
-> task, and experiment functionality has not been implemented yet.
+> **Project status:** Parts 1–8 include project, task and experiment APIs, project
+> summaries, API error handling, and a local demonstration seed command.
 
 ## Technology stack
 
@@ -23,10 +22,10 @@ researchflow-api/
 ├── app/
 │   ├── core/          # Settings, logging, and shared exceptions
 │   ├── database/      # SQLAlchemy engine, sessions, and base
-│   ├── models/        # ORM models (future phase)
-│   ├── routers/       # API routes (health endpoint initially)
+│   ├── models/        # ORM models
+│   ├── routers/       # API routes
 │   ├── schemas/       # Pydantic schemas
-│   ├── services/      # Business logic (future phase)
+│   ├── services/      # Business logic
 │   └── main.py        # FastAPI application
 ├── docs/              # Architecture and project documentation
 ├── scripts/           # Developer scripts
@@ -82,6 +81,32 @@ Run these commands from the cloned researchflow-api directory.
    - Swagger UI: http://127.0.0.1:8000/docs
    - Health: http://127.0.0.1:8000/health
 
+## Running the demonstration database
+
+From the repository root, copy the example settings if you have no local
+`.env` yet.
+
+~~~powershell
+Copy-Item .env.example .env
+~~~
+
+Set `APP_ENV=development` and configure `RESEARCHFLOW_DATABASE_URL` in `.env`
+to point to your local development SQLite file. Then use one of the following
+commands with your Python 3.12 environment activated.
+
+~~~powershell
+python -m scripts.seed_database
+python -m scripts.seed_database --dry-run
+python -m scripts.seed_database --reset
+python -m scripts.seed_database --reset --yes
+python -m pytest tests/test_seed_database.py
+~~~
+
+Normal seeding creates 3 projects, 9 tasks, and 6 experiments on a clean
+database. All records are synthetic demonstration data. Numerical metrics
+illustrate the API and are not actual research results. See the
+[demonstration data guide](docs/seed_data.md) for reset and safety rules.
+
 ## Quality checks
 
 Run from the project root with the virtual environment activated:
@@ -103,15 +128,11 @@ SQLite database.
 | RESEARCHFLOW_APP_NAME | ResearchFlow API | OpenAPI application title |
 | RESEARCHFLOW_APP_VERSION | 0.1.0 | API version |
 | RESEARCHFLOW_ENVIRONMENT | development | Deployment environment label |
-| RESEARCHFLOW_DEBUG | false | FastAPI debug mode |
+| RESEARCHFLOW_DEBUG | false | Legacy setting. HTTP tracebacks are disabled |
+| APP_ENV | Unset | Explicit development opt-in for database seeding |
+| RESEARCHFLOW_TEST_DATABASE_URL | Unset | Optional test database URL used to protect the file from seeding |
 | RESEARCHFLOW_DATABASE_URL | sqlite:///./researchflow.db | SQLAlchemy database URL |
 | RESEARCHFLOW_LOG_LEVEL | INFO | Application logging level |
-
-## Scope and next steps
-
-Part 1 deliberately stops at the application foundation. Database tables, migrations,
-user authentication, research projects, tasks, experiment records, and CRUD endpoints
-will be designed and implemented in later approved phases.
 
 ## License
 
