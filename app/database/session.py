@@ -1,7 +1,7 @@
 """SQLAlchemy engine construction and synchronous session management."""
 
-import sqlite3
 from collections.abc import Generator
+import sqlite3
 from typing import Any
 
 from sqlalchemy import create_engine, event

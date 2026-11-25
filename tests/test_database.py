@@ -1,8 +1,8 @@
 """Isolated tests for SQLAlchemy engine, sessions, and UTC timestamps."""
 
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
 import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from pydantic import BaseModel
@@ -207,7 +207,7 @@ def test_utc_datetime_normalizes_aware_values_on_storage_and_retrieval(
     create_test_tables(database_engine)
     local_timezone = timezone(timedelta(hours=5, minutes=30))
     local_datetime = datetime(2025, 3, 4, 12, 30, tzinfo=local_timezone)
-    expected_utc = datetime(2025, 3, 4, 7, 0, tzinfo=timezone.utc)
+    expected_utc = datetime(2025, 3, 4, 7, 0, tzinfo=UTC)
 
     with database_session_factory() as database:
         record = DatabaseRecord(name="timezone conversion", optional_at=local_datetime)
@@ -220,7 +220,7 @@ def test_utc_datetime_normalizes_aware_values_on_storage_and_retrieval(
 
         assert loaded is not None
         assert loaded.optional_at == expected_utc
-        assert loaded.optional_at.tzinfo is timezone.utc
+        assert loaded.optional_at.tzinfo is UTC
 
 
 def test_utc_datetime_rejects_naive_values(
@@ -267,7 +267,7 @@ def test_utc_datetime_serializes_with_explicit_utc_designator(
     database_session_factory: sessionmaker[Session],
 ) -> None:
     create_test_tables(database_engine)
-    timestamp = datetime(2025, 5, 6, 7, 8, tzinfo=timezone.utc)
+    timestamp = datetime(2025, 5, 6, 7, 8, tzinfo=UTC)
 
     with database_session_factory() as database:
         record = DatabaseRecord(name="serialization", optional_at=timestamp)
@@ -295,8 +295,8 @@ def test_timestamp_mixin_generates_and_updates_utc_timestamps(
         database.commit()
         record_id = record.id
 
-        assert record.created_at.tzinfo is timezone.utc
-        assert record.updated_at.tzinfo is timezone.utc
+        assert record.created_at.tzinfo is UTC
+        assert record.updated_at.tzinfo is UTC
         original_created_at = record.created_at
         original_updated_at = record.updated_at
 
@@ -310,8 +310,8 @@ def test_timestamp_mixin_generates_and_updates_utc_timestamps(
         assert loaded is not None
         assert loaded.created_at == original_created_at
         assert loaded.updated_at > original_updated_at
-        assert loaded.created_at.tzinfo is timezone.utc
-        assert loaded.updated_at.tzinfo is timezone.utc
+        assert loaded.created_at.tzinfo is UTC
+        assert loaded.updated_at.tzinfo is UTC
 
 
 @pytest.mark.anyio
