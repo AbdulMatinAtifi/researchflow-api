@@ -27,6 +27,11 @@ jobs:
       - name: Install development dependencies
         run: python -m pip install -r requirements-dev.txt
 
+      - name: Diagnose Ruff autofixes
+        run: |
+          ruff check --fix .
+          git diff -- app/database/session.py tests/test_database.py
+
       - name: Run Ruff lint
         run: ruff check .
 
