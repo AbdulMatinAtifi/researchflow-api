@@ -1,7 +1,7 @@
 """Isolated tests for SQLAlchemy engine, sessions, and UTC timestamps."""
 
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
