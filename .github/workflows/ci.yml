@@ -30,6 +30,11 @@ jobs:
       - name: Run Ruff lint
         run: ruff check .
 
+      - name: Diagnose Ruff formatting
+        run: |
+          ruff format --diff tests/test_database.py
+          exit 0
+
       - name: Check Ruff formatting
         run: ruff format --check .
 
