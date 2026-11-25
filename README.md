@@ -3,8 +3,8 @@
 A modular RESTful API for managing research projects, tasks, and experimental
 records, built with Python and FastAPI.
 
-> **Project status:** Parts 1–8 include project, task and experiment APIs, project
-> summaries, API error handling, and a local demonstration seed command.
+> **Project status:** Parts 1–9 include project, task and experiment APIs, project
+> summaries, API error handling, a local demonstration seed command, and CI quality checks.
 
 ## Technology stack
 
@@ -107,15 +107,28 @@ database. All records are synthetic demonstration data. Numerical metrics
 illustrate the API and are not actual research results. See the
 [demonstration data guide](docs/seed_data.md) for reset and safety rules.
 
-## Quality checks
+## Continuous Integration and Quality Assurance
 
-Run from the project root with the virtual environment activated:
+[![CI](https://github.com/AbdulMatinAtifi/researchflow-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AbdulMatinAtifi/researchflow-api/actions/workflows/ci.yml)
 
-~~~powershell
+CI runs on Python 3.12 for pushes and pull requests involving `main`, and on
+manual dispatch. It enforces at least 90% application coverage, uploads the
+XML coverage report, and audits installed dependencies.
+
+Run the same checks locally from the repository root with your virtual
+environment activated.
+
+~~~text
+python -m pip install -r requirements-dev.txt
+python -m pip check
 ruff check .
 ruff format --check .
-pytest
+python -m compileall -q app scripts tests
+python -m pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=90
+python -m pip_audit --strict --progress-spinner off
 ~~~
+
+See the [CI guide](docs/ci.md) for test isolation, Dependabot, and troubleshooting.
 
 ## Configuration
 
