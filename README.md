@@ -1,152 +1,183 @@
 # ResearchFlow API
 
-A modular RESTful API for managing research projects, tasks, and experimental
-records, built with Python and FastAPI.
+A RESTful Research Project and Experiment Management System built with Python and FastAPI.
 
-> **Project status:** Parts 1–9 include project, task and experiment APIs, project
-> summaries, API error handling, a local demonstration seed command, and CI quality checks.
+[![CI](https://github.com/AbdulMatinAtifi/researchflow-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AbdulMatinAtifi/researchflow-api/actions/workflows/ci.yml)
+
+## Overview
+
+ResearchFlow gives students and research teams a structured way to organize
+projects, track work, and record experiments. Projects describe the research
+initiative, tasks break down the work, and experiments capture methods,
+parameters, metrics, and observations. Project summaries show progress from
+the current database records.
+
+## Key features
+
+- Project, task, and experiment CRUD, with scoped relationships and cascading deletion.
+- Filtered, paginated collections and project summaries by status and task priority.
+- JSON experiment parameters and metrics, with UTC-aware creation and update timestamps.
+- Validated inputs, centralized error responses, and explicit transaction rollback.
+- A development-only seed command with preview and guarded reset.
+- Automated tests, coverage enforcement, and dependency security auditing.
 
 ## Technology stack
 
-- Python 3.12
-- FastAPI and Uvicorn
-- SQLAlchemy 2.x with SQLite
-- Pydantic v2 and pydantic-settings
-- Pytest, HTTPX, and pytest-cov
-- Ruff for linting and formatting
+| Component | Version or role |
+| --- | --- |
+| Python | 3.12 |
+| FastAPI / Uvicorn | 0.148.0 / 0.38.0 |
+| SQLAlchemy / SQLite | 2.0.44 / SQLite bundled with Python |
+| Pydantic / pydantic-settings | 2.12.5 / 2.14.2 |
+| Pytest / HTTPX2 / Ruff | 9.0.3 / 2.16.2 / 0.14.14 |
+| GitHub Actions / Dependabot | CI and weekly dependency updates |
 
-## Project structure
+## Architecture
 
-~~~text
-researchflow-api/
-├── app/
-│   ├── core/          # Settings, logging, and shared exceptions
-│   ├── database/      # SQLAlchemy engine, sessions, and base
-│   ├── models/        # ORM models
-│   ├── routers/       # API routes
-│   ├── schemas/       # Pydantic schemas
-│   ├── services/      # Business logic
-│   └── main.py        # FastAPI application
-├── docs/              # Architecture and project documentation
-├── scripts/           # Developer scripts
-├── tests/             # Automated tests
-├── .github/workflows/ # Continuous integration
-├── .env.example
-├── .gitignore
-├── pyproject.toml
-├── requirements.txt
-└── requirements-dev.txt
-~~~
+Routers accept HTTP requests and Pydantic schemas validate inputs. Services
+apply domain rules and query SQLAlchemy models through a request-scoped
+database session. FastAPI serializes the result through response schemas.
+Core modules handle configuration, logging, and errors. Each experiment
+belongs to one task and inherits its project through that task.
 
-## Local setup (Windows PowerShell)
+See the [architecture guide](docs/architecture.md) for the ER diagram, request
+lifecycle, transaction boundaries, and summary queries.
 
-Run these commands from the cloned researchflow-api directory.
+## Installation and startup
 
-1. Confirm Python 3.12 is installed:
+### Windows PowerShell
 
-   ~~~powershell
-   py -3.12 --version
-   ~~~
-
-2. Create and activate a virtual environment:
-
-   ~~~powershell
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   ~~~
-
-   If PowerShell blocks activation, use this for the current terminal only:
-
-   ~~~powershell
-   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-   .\.venv\Scripts\Activate.ps1
-   ~~~
-
-3. Install dependencies and create your local environment file:
-
-   ~~~powershell
-   python -m pip install --upgrade pip
-   pip install -r requirements-dev.txt
-   Copy-Item .env.example .env
-   ~~~
-
-4. Start the development server:
-
-   ~~~powershell
-   uvicorn app.main:app --reload
-   ~~~
-
-5. Open the API documentation and health endpoint:
-
-   - Swagger UI: http://127.0.0.1:8000/docs
-   - Health: http://127.0.0.1:8000/health
-
-## Running the demonstration database
-
-From the repository root, copy the example settings if you have no local
-`.env` yet.
-
-~~~powershell
+```powershell
+git clone https://github.com/AbdulMatinAtifi/researchflow-api.git
+cd researchflow-api
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 Copy-Item .env.example .env
-~~~
+uvicorn app.main:app --reload
+```
 
-Set `APP_ENV=development` and configure `RESEARCHFLOW_DATABASE_URL` in `.env`
-to point to your local development SQLite file. Then use one of the following
-commands with your Python 3.12 environment activated.
+### Linux and macOS
 
-~~~powershell
+```sh
+git clone https://github.com/AbdulMatinAtifi/researchflow-api.git
+cd researchflow-api
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload
+```
+
+The example configuration uses development mode and a local SQLite file.
+Keep `RESEARCHFLOW_ENVIRONMENT=development` and, for seeding,
+`APP_ENV=development`. If you change `RESEARCHFLOW_DATABASE_URL`, point it at
+your local database. Keep your actual `.env` out of Git.
+
+| Setting | Default |
+| --- | --- |
+| `RESEARCHFLOW_APP_NAME` | `ResearchFlow API` |
+| `RESEARCHFLOW_APP_VERSION` | `1.0.0` |
+| `RESEARCHFLOW_ENVIRONMENT` | `development` |
+| `RESEARCHFLOW_DATABASE_URL` | `sqlite:///./researchflow.db` |
+| `RESEARCHFLOW_LOG_LEVEL` | `INFO` |
+| `APP_ENV` | Unset. The example opts in to development seeding. |
+| `RESEARCHFLOW_TEST_DATABASE_URL` | Unset. Set it to protect a test database from the seed command. |
+| `RESEARCHFLOW_DEBUG` | `false`. HTTP debug tracebacks are disabled. |
+
+### Database initialization
+
+From the repository root, the default database is `researchflow.db`. FastAPI's
+lifespan creates missing tables using the shared SQLAlchemy engine. SQLite
+foreign keys are enabled per connection. The timestamp type stores UTC and
+restores timezone-aware values on reads. Schema migrations are outside the
+current release scope.
+
+### Running the demonstration database
+
+From the repository root with the virtual environment active:
+
+```text
 python -m scripts.seed_database
 python -m scripts.seed_database --dry-run
 python -m scripts.seed_database --reset
 python -m scripts.seed_database --reset --yes
-python -m pytest tests/test_seed_database.py
-~~~
+```
 
-Normal seeding creates 3 projects, 9 tasks, and 6 experiments on a clean
-database. All records are synthetic demonstration data. Numerical metrics
-illustrate the API and are not actual research results. See the
-[demonstration data guide](docs/seed_data.md) for reset and safety rules.
+A clean database gets three projects, nine tasks, and six experiments.
+These are synthetic records, and all numerical metrics are illustrative.
+The command validates the development environment and target SQLite file.
+A reset matches exact demo names, preserves parents with unrelated children,
+and requires typed confirmation unless `--yes` is supplied with `--reset`.
+See the [seed guide](docs/seed_data.md) for setup and safety details.
 
-## Continuous Integration and Quality Assurance
+## API overview
 
-[![CI](https://github.com/AbdulMatinAtifi/researchflow-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AbdulMatinAtifi/researchflow-api/actions/workflows/ci.yml)
+The default server is `http://127.0.0.1:8000`. Open [Swagger UI](http://127.0.0.1:8000/docs),
+[OpenAPI JSON](http://127.0.0.1:8000/openapi.json), or [health](http://127.0.0.1:8000/health).
+The domain API is under `/api/v1`.
 
-CI runs on Python 3.12 for pushes and pull requests involving `main`, and on
-manual dispatch. It enforces at least 90% application coverage, uploads the
-XML coverage report, and audits installed dependencies.
+| Methods | Path |
+| --- | --- |
+| GET | `/health` |
+| GET, POST | `/api/v1/projects` |
+| GET, PATCH, DELETE | `/api/v1/projects/{project_id}` |
+| GET | `/api/v1/projects/{project_id}/summary` |
+| GET, POST | `/api/v1/projects/{project_id}/tasks` |
+| GET, PATCH, DELETE | `/api/v1/projects/{project_id}/tasks/{task_id}` |
+| GET, POST | `/api/v1/projects/{project_id}/experiments` |
+| GET, PATCH, DELETE | `/api/v1/experiments/{experiment_id}` |
 
-Run the same checks locally from the repository root with your virtual
-environment activated.
+See the [API reference](docs/api.md) for fields, query parameters, errors, and examples.
 
-~~~text
+## Testing and CI/CD
+
+Install development dependencies inside your virtual environment. Use the
+[CI guide](docs/ci.md) to set the test environment variables for isolated
+database testing, then run:
+
+```text
 python -m pip install -r requirements-dev.txt
-python -m pip check
+python -m pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=90
 ruff check .
 ruff format --check .
+python -m pip check
 python -m compileall -q app scripts tests
-python -m pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=90
 python -m pip_audit --strict --progress-spinner off
-~~~
+```
 
-See the [CI guide](docs/ci.md) for test isolation, Dependabot, and troubleshooting.
+GitHub Actions runs these checks on pushes to `main`, pull requests targeting
+`main`, and manual dispatch. CI enforces 90% application coverage and retains
+the XML artifact for seven days. Dependabot checks pip and Actions weekly.
+Deployment is manual.
 
-## Configuration
+## Project structure
 
-Application settings use the RESEARCHFLOW_ environment-variable prefix. For local
-development, copy .env.example to .env. Never commit your real .env file or local
-SQLite database.
+```text
+app/
+  main.py          FastAPI app and lifespan
+  core/           Settings, shared API bounds, logging, and error handlers
+  database/       Engine, sessions, declarative base, and UTC type
+  models/         Project, Task, and Experiment tables
+  routers/        Health, projects, tasks, and experiments
+  schemas/        Request and response models, including project summary
+  services/       CRUD, ownership checks, and statistics
+scripts/          Seed CLI and synthetic dataset
+tests/            Database, API, seed, and reliability tests
+docs/             Architecture, API reference, CI, and seeding guides
+.github/          CI workflow and Dependabot configuration
+```
 
-| Variable | Default | Purpose |
-|---|---|---|
-| RESEARCHFLOW_APP_NAME | ResearchFlow API | OpenAPI application title |
-| RESEARCHFLOW_APP_VERSION | 0.1.0 | API version |
-| RESEARCHFLOW_ENVIRONMENT | development | Deployment environment label |
-| RESEARCHFLOW_DEBUG | false | Legacy setting. HTTP tracebacks are disabled |
-| APP_ENV | Unset | Explicit development opt-in for database seeding |
-| RESEARCHFLOW_TEST_DATABASE_URL | Unset | Optional test database URL used to protect the file from seeding |
-| RESEARCHFLOW_DATABASE_URL | sqlite:///./researchflow.db | SQLAlchemy database URL |
-| RESEARCHFLOW_LOG_LEVEL | INFO | Application logging level |
+## Current limitations and roadmap
 
-## License
+This is a SQLite-focused backend. Authentication, user management, a
+frontend, and ML execution are outside the release scope. PostgreSQL is not
+configured or verified for this release. Run the unauthenticated service on
+a trusted local network boundary. Possible future work includes authentication,
+schema migrations, and a supported PostgreSQL profile.
 
-This project is licensed under the MIT License. See LICENSE.
+## License and contribution
+
+The repository uses the existing [MIT license](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and
+[CHANGELOG.md](CHANGELOG.md) for release history.

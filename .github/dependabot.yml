@@ -11,7 +11,7 @@ updates:
       development-tools:
         applies-to: version-updates
         patterns:
-          - httpx
+          - httpx2
           - pytest
           - pytest-cov
           - ruff

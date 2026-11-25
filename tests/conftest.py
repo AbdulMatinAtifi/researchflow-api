@@ -12,7 +12,7 @@ from app.database.session import build_engine, build_session_factory
 
 @pytest.fixture
 def anyio_backend() -> str:
-    """Use asyncio for async HTTPX tests."""
+    """Use asyncio for async HTTPX2 tests."""
     return "asyncio"
 
 

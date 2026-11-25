@@ -1,16 +1,16 @@
 """Tests for the initial health and documentation endpoints."""
 
-import httpx
+import httpx2
 import pytest
 
 from app.core.config import get_settings
 from app.main import app
 
 
-async def get_response(path: str) -> httpx.Response:
-    """Send an in-process ASGI request using HTTPX."""
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(
+async def get_response(path: str) -> httpx2.Response:
+    """Send an in-process ASGI request using HTTPX2."""
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(
         transport=transport,
         base_url="http://test",
     ) as client:
