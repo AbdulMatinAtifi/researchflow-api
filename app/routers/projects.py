@@ -13,7 +13,8 @@ from app.schemas.project import (
     ProjectResponse,
     ProjectUpdate,
 )
-from app.services import project_service
+from app.schemas.project_summary import ProjectSummaryResponse
+from app.services import project_service, project_statistics_service
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 Database = Annotated[Session, Depends(get_db)]
@@ -58,3 +59,8 @@ def update_project(
 def delete_project(project_id: int, database: Database) -> Response:
     project_service.delete_project(database, project_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{project_id}/summary", response_model=ProjectSummaryResponse)
+def get_project_summary(project_id: int, database: Database) -> ProjectSummaryResponse:
+    return project_statistics_service.get_project_summary(database, project_id)
