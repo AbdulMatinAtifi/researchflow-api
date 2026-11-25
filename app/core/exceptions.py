@@ -13,9 +13,7 @@ class ApplicationError(Exception):
         super().__init__(message)
 
 
-async def application_error_handler(
-    _: Request, exc: ApplicationError
-) -> JSONResponse:
+async def application_error_handler(_: Request, exc: ApplicationError) -> JSONResponse:
     """Convert an application error into a consistent JSON response."""
     return JSONResponse(
         status_code=exc.status_code,
