@@ -1,12 +1,25 @@
 """Tests for the initial health and documentation endpoints."""
 
-from fastapi.testclient import TestClient
+import httpx
+import pytest
 
 from app.core.config import get_settings
+from app.main import app
 
 
-def test_health_returns_application_status(client: TestClient) -> None:
-    response = client.get("/health")
+async def get_response(path: str) -> httpx.Response:
+    """Send an in-process ASGI request using HTTPX."""
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+    ) as client:
+        return await client.get(path)
+
+
+@pytest.mark.anyio
+async def test_health_returns_application_status() -> None:
+    response = await get_response("/health")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -15,15 +28,17 @@ def test_health_returns_application_status(client: TestClient) -> None:
     }
 
 
-def test_swagger_ui_is_available(client: TestClient) -> None:
-    response = client.get("/docs")
+@pytest.mark.anyio
+async def test_swagger_ui_is_available() -> None:
+    response = await get_response("/docs")
 
     assert response.status_code == 200
     assert "swagger-ui" in response.text.lower()
 
 
-def test_openapi_schema_contains_health_route(client: TestClient) -> None:
-    response = client.get("/openapi.json")
+@pytest.mark.anyio
+async def test_openapi_schema_contains_health_route() -> None:
+    response = await get_response("/openapi.json")
 
     assert response.status_code == 200
     assert "/health" in response.json()["paths"]
