@@ -1,27 +1,19 @@
 """Database operations for research projects."""
 
 from sqlalchemy import func, select
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ApplicationError
 from app.database.base import utc_now
+from app.database.session import commit_or_rollback
 from app.models import Project, ProjectStatus
 from app.schemas.project import ProjectCreate, ProjectUpdate
-
-
-def _commit(database: Session) -> None:
-    try:
-        database.commit()
-    except SQLAlchemyError:
-        database.rollback()
-        raise
 
 
 def create_project(database: Session, payload: ProjectCreate) -> Project:
     project = Project(**payload.model_dump())
     database.add(project)
-    _commit(database)
+    commit_or_rollback(database)
     return project
 
 
@@ -60,11 +52,11 @@ def update_project(
         for field, value in changes.items():
             setattr(project, field, value)
         project.updated_at = utc_now()
-        _commit(database)
+        commit_or_rollback(database)
     return project
 
 
 def delete_project(database: Session, project_id: int) -> None:
     project = get_project_by_id(database, project_id)
     database.delete(project)
-    _commit(database)
+    commit_or_rollback(database)

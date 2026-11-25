@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import URL, Engine, make_url
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
@@ -61,6 +62,15 @@ def build_session_factory(
 
 engine = build_engine()
 SessionLocal = build_session_factory(engine)
+
+
+def commit_or_rollback(database: Session) -> None:
+    """Commit pending changes or roll back a failed transaction."""
+    try:
+        database.commit()
+    except SQLAlchemyError:
+        database.rollback()
+        raise
 
 
 def get_db() -> Generator[Session, None, None]:
