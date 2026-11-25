@@ -127,9 +127,12 @@ def test_session_factory_creates_working_sessions(database_engine: Engine) -> No
 
 def test_database_dependency_yields_and_closes_session(
     database_engine: Engine,
+    database_session_factory: sessionmaker[Session],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.database import session as session_module
+
+    create_test_tables(database_engine)
 
     class TrackingSession(Session):
         closed_by_dependency = False
@@ -152,10 +155,19 @@ def test_database_dependency_yields_and_closes_session(
 
     assert isinstance(database, TrackingSession)
     assert database.execute(text("SELECT 1")).scalar_one() == 1
+    database.add(DatabaseRecord(name="must not auto commit"))
+    database.flush()
 
     dependency.close()
 
     assert database.closed_by_dependency is True
+    with database_session_factory() as verification_session:
+        remaining = verification_session.scalar(
+            select(DatabaseRecord).where(
+                DatabaseRecord.name == "must not auto commit"
+            )
+        )
+        assert remaining is None
 
 
 def test_database_dependency_rolls_back_exceptions_and_closes_session(
@@ -214,6 +226,15 @@ def test_utc_datetime_normalizes_aware_values_on_storage_and_retrieval(
         database.add(record)
         database.commit()
         record_id = record.id
+
+        with database_engine.connect() as connection:
+            stored_value = connection.exec_driver_sql(
+                "SELECT optional_at FROM test_database_records WHERE id = ?",
+                (record_id,),
+            ).scalar_one()
+        stored_datetime = datetime.fromisoformat(stored_value)
+        assert stored_datetime.tzinfo is None
+        assert stored_datetime == expected_utc.replace(tzinfo=None)
 
         database.expire_all()
         loaded = database.get(DatabaseRecord, record_id)
