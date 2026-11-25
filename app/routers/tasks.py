@@ -5,25 +5,35 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.api import CONFLICT, NOT_FOUND, PageOffset, ResourceID
 from app.database.session import get_db
 from app.models import Task, TaskPriority, TaskStatus
 from app.schemas.task import TaskCreate, TaskListResponse, TaskResponse, TaskUpdate
 from app.services import task_service
 
-router = APIRouter(prefix="/projects/{project_id}/tasks", tags=["Tasks"])
+router = APIRouter(
+    prefix="/projects/{project_id}/tasks", tags=["Tasks"], responses=NOT_FOUND
+)
 Database = Annotated[Session, Depends(get_db)]
 
 
-@router.post("", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
-def create_task(project_id: int, payload: TaskCreate, database: Database) -> Task:
+@router.post(
+    "",
+    response_model=TaskResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=CONFLICT,
+)
+def create_task(
+    project_id: ResourceID, payload: TaskCreate, database: Database
+) -> Task:
     return task_service.create_task(database, project_id, payload)
 
 
 @router.get("", response_model=TaskListResponse)
 def list_tasks(
-    project_id: int,
+    project_id: ResourceID,
     database: Database,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: PageOffset = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     status: TaskStatus | None = None,
     priority: TaskPriority | None = None,
@@ -45,18 +55,20 @@ def list_tasks(
 
 
 @router.get("/{task_id}", response_model=TaskResponse)
-def get_task(project_id: int, task_id: int, database: Database) -> Task:
+def get_task(project_id: ResourceID, task_id: ResourceID, database: Database) -> Task:
     return task_service.get_task_by_id(database, project_id, task_id)
 
 
-@router.patch("/{task_id}", response_model=TaskResponse)
+@router.patch("/{task_id}", response_model=TaskResponse, responses=CONFLICT)
 def update_task(
-    project_id: int, task_id: int, payload: TaskUpdate, database: Database
+    project_id: ResourceID, task_id: ResourceID, payload: TaskUpdate, database: Database
 ) -> Task:
     return task_service.update_task(database, project_id, task_id, payload)
 
 
-@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_task(project_id: int, task_id: int, database: Database) -> Response:
+@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT, responses=CONFLICT)
+def delete_task(
+    project_id: ResourceID, task_id: ResourceID, database: Database
+) -> Response:
     task_service.delete_task(database, project_id, task_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

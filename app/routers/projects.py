@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.api import CONFLICT, NOT_FOUND, PageOffset, ResourceID
 from app.database.session import get_db
 from app.models import Project, ProjectStatus
 from app.schemas.project import (
@@ -20,7 +21,12 @@ router = APIRouter(prefix="/projects", tags=["Projects"])
 Database = Annotated[Session, Depends(get_db)]
 
 
-@router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=ProjectResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=CONFLICT,
+)
 def create_project(payload: ProjectCreate, database: Database) -> Project:
     return project_service.create_project(database, payload)
 
@@ -28,7 +34,7 @@ def create_project(payload: ProjectCreate, database: Database) -> Project:
 @router.get("", response_model=ProjectListResponse)
 def list_projects(
     database: Database,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: PageOffset = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     status: ProjectStatus | None = None,
 ) -> ProjectListResponse:
@@ -43,24 +49,34 @@ def list_projects(
     )
 
 
-@router.get("/{project_id}", response_model=ProjectResponse)
-def get_project(project_id: int, database: Database) -> Project:
+@router.get("/{project_id}", response_model=ProjectResponse, responses=NOT_FOUND)
+def get_project(project_id: ResourceID, database: Database) -> Project:
     return project_service.get_project_by_id(database, project_id)
 
 
-@router.patch("/{project_id}", response_model=ProjectResponse)
+@router.patch(
+    "/{project_id}", response_model=ProjectResponse, responses={**NOT_FOUND, **CONFLICT}
+)
 def update_project(
-    project_id: int, payload: ProjectUpdate, database: Database
+    project_id: ResourceID, payload: ProjectUpdate, database: Database
 ) -> Project:
     return project_service.update_project(database, project_id, payload)
 
 
-@router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_project(project_id: int, database: Database) -> Response:
+@router.delete(
+    "/{project_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={**NOT_FOUND, **CONFLICT},
+)
+def delete_project(project_id: ResourceID, database: Database) -> Response:
     project_service.delete_project(database, project_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/{project_id}/summary", response_model=ProjectSummaryResponse)
-def get_project_summary(project_id: int, database: Database) -> ProjectSummaryResponse:
+@router.get(
+    "/{project_id}/summary", response_model=ProjectSummaryResponse, responses=NOT_FOUND
+)
+def get_project_summary(
+    project_id: ResourceID, database: Database
+) -> ProjectSummaryResponse:
     return project_statistics_service.get_project_summary(database, project_id)

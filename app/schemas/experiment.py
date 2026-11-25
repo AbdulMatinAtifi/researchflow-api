@@ -14,6 +14,7 @@ from pydantic import (
     with_config,
 )
 
+from app.core.api import MAX_DATABASE_INTEGER
 from app.models.experiment import (
     METHOD_MAX_LENGTH,
     NAME_MAX_LENGTH,
@@ -51,7 +52,7 @@ type JSONObject = Annotated[
 class ExperimentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    task_id: Annotated[int, Field(gt=0)]
+    task_id: Annotated[int, Field(gt=0, le=MAX_DATABASE_INTEGER)]
     name: ExperimentName
     research_method: ResearchMethod
     status: Annotated[ExperimentStatus, Field(strict=False)] = ExperimentStatus.PLANNED
