@@ -11,7 +11,7 @@ from app.core.exceptions import ApplicationError, application_error_handler
 from app.core.logging import configure_logging
 from app.database.base import Base
 from app.database.session import engine
-from app.routers import health_router, projects_router, tasks_router
+from app.routers import experiments_router, health_router, projects_router, tasks_router
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -40,3 +40,4 @@ app.add_exception_handler(ApplicationError, application_error_handler)
 app.include_router(health_router)
 app.include_router(projects_router, prefix="/api/v1")
 app.include_router(tasks_router, prefix="/api/v1")
+app.include_router(experiments_router, prefix="/api/v1")

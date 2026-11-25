@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.base import Base, TimestampMixin
 
 if TYPE_CHECKING:
+    from app.models.experiment import Experiment
     from app.models.project import Project
 
 TITLE_MAX_LENGTH = 200
@@ -80,3 +81,7 @@ class Task(TimestampMixin, Base):
     )
     due_date: Mapped[date | None]
     project: Mapped["Project"] = relationship(back_populates="tasks")
+
+    experiments: Mapped[list["Experiment"]] = relationship(
+        back_populates="task", cascade="all, delete-orphan", passive_deletes=True
+    )
