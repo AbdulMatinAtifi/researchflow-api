@@ -333,17 +333,21 @@ def test_timestamp_mixin_generates_and_updates_utc_timestamps(
 
 @pytest.mark.anyio
 async def test_application_lifespan_disposes_database_engine(
+    database_engine: Engine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app import main as main_module
 
     disposed = False
+    dispose = database_engine.dispose
 
     def mark_disposed() -> None:
         nonlocal disposed
         disposed = True
+        dispose()
 
-    monkeypatch.setattr(main_module.engine, "dispose", mark_disposed)
+    monkeypatch.setattr(main_module, "engine", database_engine)
+    monkeypatch.setattr(database_engine, "dispose", mark_disposed)
 
     async with main_module.lifespan(main_module.app):
         assert disposed is False
