@@ -79,8 +79,7 @@ def test_sqlite_foreign_keys_are_enabled_on_every_engine(tmp_path: Path) -> None
         for current_engine in (first_engine, second_engine):
             with current_engine.connect() as connection:
                 assert (
-                    connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()
-                    == 1
+                    connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
                 )
     finally:
         first_engine.dispose()
