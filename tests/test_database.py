@@ -68,9 +68,7 @@ def test_sqlite_engine_is_created_with_expected_configuration(
 
     with database_engine.connect() as connection:
         assert connection.execute(text("SELECT 1")).scalar_one() == 1
-        assert connection.exec_driver_sql(
-            "PRAGMA foreign_keys"
-        ).scalar_one() == 1
+        assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
 
 
 def test_sqlite_foreign_keys_are_enabled_on_every_engine(tmp_path: Path) -> None:
@@ -80,9 +78,10 @@ def test_sqlite_foreign_keys_are_enabled_on_every_engine(tmp_path: Path) -> None
     try:
         for current_engine in (first_engine, second_engine):
             with current_engine.connect() as connection:
-                assert connection.exec_driver_sql(
-                    "PRAGMA foreign_keys"
-                ).scalar_one() == 1
+                assert (
+                    connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()
+                    == 1
+                )
     finally:
         first_engine.dispose()
         second_engine.dispose()
@@ -163,9 +162,7 @@ def test_database_dependency_yields_and_closes_session(
     assert database.closed_by_dependency is True
     with database_session_factory() as verification_session:
         remaining = verification_session.scalar(
-            select(DatabaseRecord).where(
-                DatabaseRecord.name == "must not auto commit"
-            )
+            select(DatabaseRecord).where(DatabaseRecord.name == "must not auto commit")
         )
         assert remaining is None
 
