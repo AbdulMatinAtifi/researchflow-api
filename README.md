@@ -127,7 +127,8 @@ The domain API is under `/api/v1`.
 | GET, POST | `/api/v1/projects/{project_id}/tasks` |
 | GET, PATCH, DELETE | `/api/v1/projects/{project_id}/tasks/{task_id}` |
 | GET, POST | `/api/v1/projects/{project_id}/experiments` |
-| GET, PATCH, DELETE | `/api/v1/experiments/{experiment_id}` |
+| GET, PATCH, DELETE | `/api/v1/projects/{project_id}/experiments/{experiment_id}` |
+| GET, PATCH, DELETE | `/api/v1/experiments/{experiment_id}` (deprecated alias) |
 
 See the [API reference](docs/api.md) for fields, query parameters, errors, and examples.
 

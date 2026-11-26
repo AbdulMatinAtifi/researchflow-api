@@ -25,7 +25,10 @@ from app.services import experiment_service
 router = APIRouter(tags=["Experiments"], responses=NOT_FOUND)
 Database = Annotated[Session, Depends(get_db)]
 COLLECTION = "/projects/{project_id}/experiments"
-ITEM = "/experiments/{experiment_id}"
+ITEM = f"{COLLECTION}/{{experiment_id}}"
+# Deprecated unscoped aliases kept for v1.0.x clients. Removal requires a new
+# major API version.
+LEGACY_ITEM = "/experiments/{experiment_id}"
 
 
 @router.post(
@@ -58,18 +61,64 @@ def list_experiments(
 
 
 @router.get(ITEM, response_model=ExperimentResponse)
-def get_experiment(experiment_id: ResourceID, database: Database) -> Experiment:
-    return experiment_service.get_experiment_by_id(database, experiment_id)
+def get_experiment(
+    project_id: ResourceID, experiment_id: ResourceID, database: Database
+) -> Experiment:
+    return experiment_service.get_experiment_by_id(
+        database, experiment_id, project_id=project_id
+    )
 
 
 @router.patch(ITEM, response_model=ExperimentResponse, responses=CONFLICT)
 def update_experiment(
+    project_id: ResourceID,
+    experiment_id: ResourceID,
+    payload: ExperimentUpdate,
+    database: Database,
+) -> Experiment:
+    return experiment_service.update_experiment(
+        database, experiment_id, payload, project_id=project_id
+    )
+
+
+@router.delete(ITEM, status_code=status.HTTP_204_NO_CONTENT, responses=CONFLICT)
+def delete_experiment(
+    project_id: ResourceID, experiment_id: ResourceID, database: Database
+) -> Response:
+    experiment_service.delete_experiment(database, experiment_id, project_id=project_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    LEGACY_ITEM,
+    response_model=ExperimentResponse,
+    deprecated=True,
+    operation_id="get_experiment_api_v1_experiments__experiment_id__get",
+)
+def get_experiment_legacy(experiment_id: ResourceID, database: Database) -> Experiment:
+    return experiment_service.get_experiment_by_id(database, experiment_id)
+
+
+@router.patch(
+    LEGACY_ITEM,
+    response_model=ExperimentResponse,
+    responses=CONFLICT,
+    deprecated=True,
+    operation_id="update_experiment_api_v1_experiments__experiment_id__patch",
+)
+def update_experiment_legacy(
     experiment_id: ResourceID, payload: ExperimentUpdate, database: Database
 ) -> Experiment:
     return experiment_service.update_experiment(database, experiment_id, payload)
 
 
-@router.delete(ITEM, status_code=status.HTTP_204_NO_CONTENT, responses=CONFLICT)
-def delete_experiment(experiment_id: ResourceID, database: Database) -> Response:
+@router.delete(
+    LEGACY_ITEM,
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=CONFLICT,
+    deprecated=True,
+    operation_id="delete_experiment_api_v1_experiments__experiment_id__delete",
+)
+def delete_experiment_legacy(experiment_id: ResourceID, database: Database) -> Response:
     experiment_service.delete_experiment(database, experiment_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

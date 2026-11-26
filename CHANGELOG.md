@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added project-scoped experiment item routes:
+  `GET`, `PATCH`, and `DELETE /api/v1/projects/{project_id}/experiments/{experiment_id}`.
+  An experiment requested under the wrong project returns `404`.
+- Deprecated the unscoped `/api/v1/experiments/{experiment_id}` routes. They keep
+  working unchanged and are removed only in the next major API version.
+
 ## v1.0.1 — 2026-11-26
 
 - Project creation rejects unknown fields. Clients must remove extra keys.
