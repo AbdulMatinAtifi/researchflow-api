@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "ResearchFlow API"
-    app_version: str = "1.0.1"
+    app_version: str = "1.1.0"
     environment: str = "development"
     app_env: str | None = Field(default=None, validation_alias="APP_ENV")
     database_url: str = "sqlite:///./researchflow.db"
