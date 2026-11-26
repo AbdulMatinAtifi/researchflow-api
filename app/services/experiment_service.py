@@ -22,10 +22,19 @@ def create_experiment(
     return experiment
 
 
-def get_experiment_by_id(database: Session, experiment_id: int) -> Experiment:
-    experiment = database.scalar(
-        select(Experiment).where(Experiment.id == experiment_id)
-    )
+def get_experiment_by_id(
+    database: Session, experiment_id: int, *, project_id: int | None = None
+) -> Experiment:
+    """Return an experiment, optionally requiring it to belong to a project.
+
+    With ``project_id`` the project must exist and the experiment's task must
+    belong to it. Without it, the lookup is global (deprecated unscoped routes).
+    """
+    query = select(Experiment).where(Experiment.id == experiment_id)
+    if project_id is not None:
+        get_project_by_id(database, project_id)
+        query = query.join(Experiment.task).where(Task.project_id == project_id)
+    experiment = database.scalar(query)
     if experiment is None:
         raise ApplicationError("Experiment not found", status_code=404)
     return experiment
@@ -60,9 +69,13 @@ def get_experiments(
 
 
 def update_experiment(
-    database: Session, experiment_id: int, changes: ExperimentUpdate
+    database: Session,
+    experiment_id: int,
+    changes: ExperimentUpdate,
+    *,
+    project_id: int | None = None,
 ) -> Experiment:
-    experiment = get_experiment_by_id(database, experiment_id)
+    experiment = get_experiment_by_id(database, experiment_id, project_id=project_id)
     if changes:
         for field, value in changes.items():
             setattr(experiment, field, value)
@@ -71,7 +84,9 @@ def update_experiment(
     return experiment
 
 
-def delete_experiment(database: Session, experiment_id: int) -> None:
-    experiment = get_experiment_by_id(database, experiment_id)
+def delete_experiment(
+    database: Session, experiment_id: int, *, project_id: int | None = None
+) -> None:
+    experiment = get_experiment_by_id(database, experiment_id, project_id=project_id)
     database.delete(experiment)
     commit_or_rollback(database)

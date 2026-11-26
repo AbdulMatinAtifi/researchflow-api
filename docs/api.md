@@ -154,9 +154,29 @@ Example page with one task:
 | --- | --- | --- | --- |
 | `POST /api/v1/projects/{project_id}/experiments` | Create an experiment for a task in the project. JSON body below. | 201 experiment | 404, 409, 422, 500 |
 | `GET /api/v1/projects/{project_id}/experiments` | List project experiments. Optional `status`, `task_id`, `offset`, and `limit`. | 200 experiment page | 404, 422, 500 |
-| `GET /api/v1/experiments/{experiment_id}` | Read an experiment by its path ID. | 200 experiment | 404, 422, 500 |
-| `PATCH /api/v1/experiments/{experiment_id}` | Update supplied experiment fields. | 200 experiment | 404, 409, 422, 500 |
-| `DELETE /api/v1/experiments/{experiment_id}` | Delete an experiment by ID. | 204 | 404, 409, 422, 500 |
+| `GET /api/v1/projects/{project_id}/experiments/{experiment_id}` | Read an experiment that belongs to the project. | 200 experiment | 404, 422, 500 |
+| `PATCH /api/v1/projects/{project_id}/experiments/{experiment_id}` | Update supplied experiment fields. | 200 experiment | 404, 409, 422, 500 |
+| `DELETE /api/v1/projects/{project_id}/experiments/{experiment_id}` | Delete an experiment that belongs to the project. | 204 | 404, 409, 422, 500 |
+
+The project-scoped item routes are canonical. They return `404` with
+`{"detail":"Project not found"}` for a missing project and
+`{"detail":"Experiment not found"}` when the experiment does not exist or
+belongs to another project.
+
+### Deprecated unscoped routes
+
+These routes from v1.0.x still work and return the same responses. They are
+marked `deprecated` in OpenAPI and are not checked against a project. They are
+removed only in the next major API version, so migrate when convenient.
+
+| Deprecated route | Replacement |
+| --- | --- |
+| `GET /api/v1/experiments/{experiment_id}` | `GET /api/v1/projects/{project_id}/experiments/{experiment_id}` |
+| `PATCH /api/v1/experiments/{experiment_id}` | `PATCH /api/v1/projects/{project_id}/experiments/{experiment_id}` |
+| `DELETE /api/v1/experiments/{experiment_id}` | `DELETE /api/v1/projects/{project_id}/experiments/{experiment_id}` |
+
+The `project_id` for a replacement call is the project that owns the
+experiment's task.
 
 Create requires `task_id`, `name`, and `research_method`. Name and method are
 trimmed and non-empty, with limits of 200 and 150 characters. `status` defaults

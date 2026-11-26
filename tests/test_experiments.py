@@ -18,7 +18,7 @@ from app.schemas.experiment import ExperimentCreate
 from app.services import experiment_service
 
 PROJECTS = "/api/v1/projects"
-EXPERIMENTS = "/api/v1/experiments"
+EXPERIMENTS = "/api/v1/experiments"  # deprecated unscoped aliases
 RECORD = {"name": "Baseline", "research_method": "Simulation"}
 
 
@@ -53,6 +53,10 @@ def parent(client: TestClient) -> tuple[int, int]:
 
 def collection(project_id: int) -> str:
     return f"{PROJECTS}/{project_id}/experiments"
+
+
+def scoped(project_id: int, experiment_id: int) -> str:
+    return f"{collection(project_id)}/{experiment_id}"
 
 
 def create_experiment(
@@ -350,6 +354,18 @@ def test_openapi_and_existing_routes(client: TestClient) -> None:
     item = paths[f"{EXPERIMENTS}/{{experiment_id}}"]
     assert set(item) == {"get", "patch", "delete"}
     assert "content" not in item["delete"]["responses"]["204"]
+    assert all(operation["deprecated"] is True for operation in item.values())
+    assert {method: operation["operationId"] for method, operation in item.items()} == {
+        "get": "get_experiment_api_v1_experiments__experiment_id__get",
+        "patch": "update_experiment_api_v1_experiments__experiment_id__patch",
+        "delete": "delete_experiment_api_v1_experiments__experiment_id__delete",
+    }
+    canonical = paths[f"{PROJECTS}/{{project_id}}/experiments/{{experiment_id}}"]
+    assert set(canonical) == {"get", "patch", "delete"}
+    assert "content" not in canonical["delete"]["responses"]["204"]
+    assert not any(operation.get("deprecated") for operation in canonical.values())
+    assert {"404", "422"} <= canonical["get"]["responses"].keys()
+    assert {"404", "409", "422"} <= canonical["patch"]["responses"].keys()
     assert set(paths[PROJECTS]) == {"get", "post"}
     assert set(paths[f"{PROJECTS}/{{project_id}}/tasks"]) == {"get", "post"}
 
@@ -397,3 +413,87 @@ def test_very_deep_json_is_rejected_safely(
     ]
     for response in responses:
         assert response.status_code == 422
+
+
+def test_scoped_crud_matches_deprecated_aliases(
+    client: TestClient, parent: tuple[int, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project_id, _ = parent
+    created = create_experiment(client, parent)
+    url = scoped(project_id, created["id"])
+    legacy = f"{EXPERIMENTS}/{created['id']}"
+    assert client.get(url).json() == client.get(legacy).json() == created
+
+    timestamp = datetime(2030, 1, 1, tzinfo=UTC)
+    monkeypatch.setattr(experiment_service, "utc_now", lambda: timestamp)
+    changes = {"status": "running", "notes": "Started"}
+    canonical_response = client.patch(url, json=changes)
+    legacy_response = client.patch(legacy, json=changes)
+    assert canonical_response.status_code == legacy_response.status_code == 200
+    updated = canonical_response.json()
+    assert updated == legacy_response.json()
+    assert updated["status"] == "running" and updated["notes"] == "Started"
+    assert client.get(legacy).json() == updated
+
+    other = create_experiment(client, parent)
+    canonical_delete = client.delete(url)
+    legacy_delete = client.delete(f"{EXPERIMENTS}/{other['id']}")
+    assert canonical_delete.status_code == legacy_delete.status_code == 204
+    assert canonical_delete.content == legacy_delete.content == b""
+    assert client.get(url).status_code == 404
+    assert client.get(legacy).status_code == 404
+    assert client.get(scoped(project_id, other["id"])).status_code == 404
+
+
+def test_scoped_routes_enforce_project_ownership(
+    client: TestClient, parent: tuple[int, int]
+) -> None:
+    other_project = client.post(
+        PROJECTS, json={"title": "Other", "start_date": "2026-01-01"}
+    ).json()["id"]
+    created = create_experiment(client, parent)
+    url = scoped(other_project, created["id"])
+    not_found = {"detail": "Experiment not found"}
+
+    for method in ("GET", "PATCH", "DELETE"):
+        kwargs = {"json": {"status": "failed"}} if method == "PATCH" else {}
+        response = client.request(method, url, **kwargs)
+        assert response.status_code == 404, method
+        assert response.json() == not_found, method
+
+    # The failed attempts must not have changed or removed the record.
+    assert client.get(scoped(parent[0], created["id"])).json() == created
+
+
+@pytest.mark.parametrize("method", ["GET", "PATCH", "DELETE"])
+def test_scoped_routes_report_missing_project_and_experiment(
+    client: TestClient, parent: tuple[int, int], method: str
+) -> None:
+    kwargs = {"json": {}} if method == "PATCH" else {}
+    missing_project = client.request(method, scoped(999, 1), **kwargs)
+    assert missing_project.status_code == 404
+    assert missing_project.json() == {"detail": "Project not found"}
+
+    missing_experiment = client.request(method, scoped(parent[0], 999), **kwargs)
+    assert missing_experiment.status_code == 404
+    assert missing_experiment.json() == {"detail": "Experiment not found"}
+
+
+@pytest.mark.parametrize("method", ["GET", "PATCH", "DELETE"])
+@pytest.mark.parametrize("path", ["/0/experiments/1", "/1/experiments/0"])
+def test_scoped_routes_reject_non_positive_ids(
+    client: TestClient, method: str, path: str
+) -> None:
+    kwargs = {"json": {}} if method == "PATCH" else {}
+    assert client.request(method, f"{PROJECTS}{path}", **kwargs).status_code == 422
+
+
+def test_scoped_patch_rejects_task_reassignment(
+    client: TestClient, parent: tuple[int, int]
+) -> None:
+    project_id, _ = parent
+    other_task = create_task(client, project_id)
+    created = create_experiment(client, parent)
+    url = scoped(project_id, created["id"])
+    assert client.patch(url, json={"task_id": other_task}).status_code == 422
+    assert client.get(url).json() == created
