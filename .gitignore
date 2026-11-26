@@ -20,6 +20,13 @@ ENV/
 *.sqlite3
 *.db-journal
 *.sqlite-journal
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 
 # Pytest and coverage
 .pytest_cache/

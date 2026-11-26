@@ -21,7 +21,6 @@ from app.core.exceptions import (
     validation_error_handler,
 )
 from app.core.logging import configure_logging
-from app.database.base import Base
 from app.database.session import engine
 from app.routers import experiments_router, health_router, projects_router, tasks_router
 
@@ -35,7 +34,6 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     configure_logging(settings.log_level)
     logger.info("Starting %s (%s)", settings.app_name, settings.app_version)
     try:
-        Base.metadata.create_all(engine)
         yield
     finally:
         engine.dispose()

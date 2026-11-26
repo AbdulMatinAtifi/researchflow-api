@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app import main
 from app.core.config import get_settings
-from app.database import session
+from app.database import migrations, session
 
 READINESS_LOGGER = "app.routers.health"
 NOT_READY = {"detail": "Service is not ready."}
@@ -24,6 +24,7 @@ def client(
     monkeypatch: pytest.MonkeyPatch,
     database_engine: Engine,
     database_session_factory: sessionmaker[Session],
+    migrated_database: None,
 ) -> Iterator[TestClient]:
     monkeypatch.setattr(main, "engine", database_engine)
     monkeypatch.setattr(session, "SessionLocal", database_session_factory)
@@ -117,3 +118,72 @@ def test_openapi_documents_the_ready_route(client: TestClient) -> None:
     operation = client.get("/openapi.json").json()["paths"]["/ready"]["get"]
     assert {"200", "503"} <= operation["responses"].keys()
     assert not operation.get("deprecated")
+
+
+@pytest.mark.parametrize(
+    "state", ["empty", "legacy", "no-revision", "unknown", "older", "duplicate"]
+)
+def test_ready_rejects_incompatible_revision(
+    client: TestClient,
+    database_engine: Engine,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    state: str,
+) -> None:
+    with database_engine.begin() as connection:
+        if state in ("legacy", "empty"):
+            connection.exec_driver_sql("DROP TABLE alembic_version")
+        if state == "empty":
+            for table in ("experiments", "tasks", "projects"):
+                connection.exec_driver_sql(f"DROP TABLE {table}")
+        if state == "no-revision":
+            connection.exec_driver_sql("DELETE FROM alembic_version")
+        if state == "unknown":
+            connection.exec_driver_sql(
+                "UPDATE alembic_version SET version_num = 'unknown'"
+            )
+        if state == "older":
+            monkeypatch.setattr(
+                migrations, "expected_heads", lambda: frozenset({"next"})
+            )
+        if state == "duplicate":
+            connection.exec_driver_sql("DROP TABLE alembic_version")
+            connection.exec_driver_sql(
+                "CREATE TABLE alembic_version (version_num VARCHAR(32))"
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO alembic_version VALUES (?), (?)",
+                (migrations.BASELINE_REVISION,) * 2,
+            )
+    target = tmp_path / "researchflow-test.db"
+    before = target.read_bytes()
+    response = client.get("/ready")
+    assert response.status_code == 503
+    assert response.json() == NOT_READY
+    assert client.get("/health").status_code == 200
+    assert target.read_bytes() == before
+
+
+def test_ready_handles_revision_query_failure(
+    client: TestClient, database_engine: Engine
+) -> None:
+    with database_engine.begin() as connection:
+        connection.exec_driver_sql("DROP TABLE alembic_version")
+        connection.exec_driver_sql("CREATE TABLE alembic_version (wrong_column TEXT)")
+    response = client.get("/ready")
+    assert response.status_code == 503
+    assert response.json() == NOT_READY
+
+
+def test_ready_handles_unreadable_installed_metadata(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    migrations.expected_heads.cache_clear()
+
+    def fail(*args, **kwargs):
+        raise OSError("private migration path")
+
+    monkeypatch.setattr(migrations.ScriptDirectory, "from_config", fail)
+    response = client.get("/ready")
+    assert response.status_code == 503
+    assert response.json() == NOT_READY

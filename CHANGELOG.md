@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Initialize SQLite with Alembic before starting the application or seeding.
+  Existing databases can verify their schema and adopt the baseline with a backup.
+- Readiness now requires the database revision to match the installed Alembic head.
+
 - Added `GET /ready`, which checks the database with a trivial query and returns
   `503` with a generic body when it fails. `/health` remains liveness only.
 - Added project-scoped experiment item routes:

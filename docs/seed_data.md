@@ -29,12 +29,14 @@ other `APP_ENV` values, in-memory SQLite, network paths, SQLite URI options,
 and non-SQLite targets. When `RESEARCHFLOW_TEST_DATABASE_URL` is configured,
 the command checks for the same file even if the two URLs use different paths.
 The command prints the resolved target before opening a session for seeding.
-Starting FastAPI does not seed records.
+Run `alembic upgrade head` before seeding a fresh database. Follow the
+[migration guide](migrations.md) to adopt an existing unversioned database first.
+Every seed mode requires the configured database to be at migration head.
 
 | Command | Effect |
 | --- | --- |
-| `python -m scripts.seed_database` | Create missing tables and demo records, then report created and skipped counts. |
-| `python -m scripts.seed_database --dry-run` | List records that would be created or skipped. On a missing target file, show the full plan without creating the file. |
+| `python -m scripts.seed_database` | Create missing demo records, then report created and skipped counts. |
+| `python -m scripts.seed_database --dry-run` | List records that would be created or skipped. Refuses an unmigrated database without creating the file. |
 | `python -m scripts.seed_database --reset` | Display the target and prompt for `RESET RESEARCHFLOW DEMO DATA` before replacing eligible demo records. |
 | `python -m scripts.seed_database --reset --yes` | Apply the same reset rules without the prompt. |
 

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.api import NOT_READY
 from app.core.config import get_settings
 from app.core.exceptions import ApplicationError
+from app.database.migrations import MigrationStateError, require_current_schema
 from app.database.session import get_db
 
 logger = logging.getLogger(__name__)
@@ -52,10 +53,11 @@ async def health_check() -> HealthResponse:
     summary="Check application readiness",
 )
 def readiness_check(database: Database) -> ReadinessResponse:
-    """Return readiness once the database answers a trivial query."""
+    """Return readiness when the database answers and is at migration head."""
     try:
         database.execute(text("SELECT 1"))
-    except SQLAlchemyError as exc:
+        require_current_schema(database.connection())
+    except (SQLAlchemyError, MigrationStateError) as exc:
         # Log only the exception type: driver messages can contain paths or SQL.
         logger.warning("Readiness check failed (%s)", type(exc).__name__)
         raise ApplicationError(NOT_READY_MESSAGE, status_code=503) from None

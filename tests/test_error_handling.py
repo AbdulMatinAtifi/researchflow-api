@@ -29,6 +29,7 @@ def client(
     monkeypatch: pytest.MonkeyPatch,
     database_engine: Engine,
     database_session_factory: sessionmaker[Session],
+    migrated_database: None,
 ) -> Iterator[TestClient]:
     monkeypatch.setattr(main, "engine", database_engine)
     monkeypatch.setattr(session, "SessionLocal", database_session_factory)

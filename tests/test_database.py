@@ -9,14 +9,18 @@ from pydantic import BaseModel
 from sqlalchemy import ForeignKey, Integer, String, inspect, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError, StatementError
-from sqlalchemy.orm import Mapped, Session, mapped_column, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
-from app.database.base import Base, TimestampMixin
+from app.database.base import TimestampMixin
 from app.database.session import build_engine, build_session_factory
 from app.database.types import UTCDateTime
 
 
-class DatabaseRecord(TimestampMixin, Base):
+class FixtureBase(DeclarativeBase):
+    """Metadata reserved for synthetic test tables."""
+
+
+class DatabaseRecord(TimestampMixin, FixtureBase):
     """Temporary mapped record used only by database tests."""
 
     __tablename__ = "test_database_records"
@@ -29,7 +33,7 @@ class DatabaseRecord(TimestampMixin, Base):
     )
 
 
-class ForeignKeyParent(Base):
+class ForeignKeyParent(FixtureBase):
     """Temporary parent table for SQLite foreign-key tests."""
 
     __tablename__ = "test_fk_parents"
@@ -37,7 +41,7 @@ class ForeignKeyParent(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
 
 
-class ForeignKeyChild(Base):
+class ForeignKeyChild(FixtureBase):
     """Temporary child table for SQLite foreign-key tests."""
 
     __tablename__ = "test_fk_children"
@@ -57,7 +61,7 @@ class TimestampPayload(BaseModel):
 
 def create_test_tables(database_engine: Engine) -> None:
     """Create only the temporary tables declared in this test module."""
-    Base.metadata.create_all(database_engine)
+    FixtureBase.metadata.create_all(database_engine)
 
 
 def test_sqlite_engine_is_created_with_expected_configuration(

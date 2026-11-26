@@ -33,7 +33,7 @@ The API has no authentication. Use it within a trusted local environment.
 | Method and path | Purpose | Success | Errors |
 | --- | --- | --- | --- |
 | `GET /health` | Report application liveness and version. No parameters or body. | 200 with `status` and `version` | 500 |
-| `GET /ready` | Report whether the database answers a trivial query. No parameters or body. | 200 with `status` and `version` | 500, 503 |
+| `GET /ready` | Report whether the database is reachable and at the installed Alembic head. No parameters or body. | 200 with `status` and `version` | 500, 503 |
 
 Default release response:
 
@@ -43,13 +43,12 @@ Default release response:
 
 `GET /health` reports process liveness only and never touches the database.
 
-`GET /ready` runs one trivial query (`SELECT 1`) and returns
-`{"status": "ready", "version": "1.0.1"}` when the database answers. If the query
-fails, it returns `503` with `{"detail": "Service is not ready."}`. The response
-never includes driver messages, SQL, or file paths, and the server log records
-only the exception type. The check is cheap enough for frequent orchestrator
-probes. Use `/health` for liveness probes and `/ready` for readiness probes, so
-a database outage stops traffic without restarting the process.
+`GET /ready` runs `SELECT 1` and checks that the recorded revisions match the
+installed Alembic heads. Success returns `{"status": "ready", "version": "1.0.1"}`.
+Unavailable databases and missing or incompatible revision metadata return
+`503` with `{"detail": "Service is not ready."}`. Logs record only the exception
+type. Use `/health` for liveness probes and `/ready` for readiness probes.
+See the [migration guide](migrations.md) for database setup.
 
 ## Projects
 

@@ -6,13 +6,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pydantic import ValidationError
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError, MultipleResultsFound, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.database.base import Base
+from app.database.migrations import MigrationStateError, require_current_schema
+from app.database.sqlite_target import SQLiteTargetError, sqlite_file_path
 from app.models import Experiment, Project, Task
 from scripts.demo_data import (
     PROJECTS,
@@ -59,25 +60,10 @@ class SeedReport:
 
 
 def _sqlite_path(url: URL) -> Path:
-    name = url.database
-    if not name or name == ":memory:":
-        raise SeedError("Use a file-backed SQLite database.")
-    if (
-        url.host is not None
-        or url.username is not None
-        or url.password is not None
-        or url.port is not None
-        or url.query
-        or name.lower().startswith("file:")
-        or name.startswith(("//", "\\\\"))
-    ):
-        raise SeedError("Use a plain local SQLite file URL without URI options.")
-    target = Path(name).resolve()
-    if str(target).startswith(("//", "\\\\")):
-        raise SeedError("Use a plain local SQLite file URL.")
-    if target.exists() and not target.is_file():
-        raise SeedError("The SQLite target must be a regular file.")
-    return target
+    try:
+        return sqlite_file_path(url)
+    except SQLiteTargetError as exc:
+        raise SeedError(str(exc)) from exc
 
 
 def validate_target(settings: Settings) -> Path:
@@ -127,8 +113,7 @@ def _find_experiment(db: Session, task_id: int, name: str) -> Experiment | None:
 
 
 def _seed_experiment(
-    db: Session | None,
-    tables: set[str],
+    db: Session,
     task: Task | None,
     data: DemoExperiment,
     report: SeedReport,
@@ -136,16 +121,12 @@ def _seed_experiment(
     dry_run: bool,
 ) -> None:
     name = demo_name(data.name)
-    experiment = (
-        _find_experiment(db, task.id, name)
-        if db is not None and task is not None and "experiments" in tables
-        else None
-    )
+    experiment = _find_experiment(db, task.id, name) if task is not None else None
     if experiment is not None:
         report.record("skipped", "experiment", name)
         return
     report.record("would create" if dry_run else "created", "experiment", name)
-    if db is not None and task is not None and not dry_run:
+    if task is not None and not dry_run:
         db.add(
             Experiment(
                 task_id=task.id,
@@ -160,8 +141,7 @@ def _seed_experiment(
 
 
 def _seed_task(
-    db: Session | None,
-    tables: set[str],
+    db: Session,
     project: Project | None,
     data: DemoTask,
     report: SeedReport,
@@ -169,16 +149,12 @@ def _seed_task(
     dry_run: bool,
 ) -> None:
     title = demo_name(data.title)
-    task = (
-        _find_task(db, project.id, title)
-        if db is not None and project is not None and "tasks" in tables
-        else None
-    )
+    task = _find_task(db, project.id, title) if project is not None else None
     if task is not None:
         report.record("skipped", "task", title)
     else:
         report.record("would create" if dry_run else "created", "task", title)
-        if db is not None and project is not None and not dry_run:
+        if project is not None and not dry_run:
             task = Task(
                 project_id=project.id,
                 title=title,
@@ -189,26 +165,23 @@ def _seed_task(
             db.add(task)
             db.flush()
     if data.experiment is not None:
-        _seed_experiment(db, tables, task, data.experiment, report, dry_run=dry_run)
+        _seed_experiment(db, task, data.experiment, report, dry_run=dry_run)
 
 
 def _seed_project(
-    db: Session | None,
-    tables: set[str],
+    db: Session,
     data: DemoProject,
     report: SeedReport,
     *,
     dry_run: bool,
 ) -> None:
     title = demo_name(data.title)
-    project = (
-        _find_project(db, title) if db is not None and "projects" in tables else None
-    )
+    project = _find_project(db, title)
     if project is not None:
         report.record("skipped", "project", title)
     else:
         report.record("would create" if dry_run else "created", "project", title)
-        if db is not None and not dry_run:
+        if not dry_run:
             project = Project(
                 title=title,
                 status=data.status,
@@ -219,7 +192,7 @@ def _seed_project(
             db.add(project)
             db.flush()
     for task in data.tasks:
-        _seed_task(db, tables, project, task, report, dry_run=dry_run)
+        _seed_task(db, project, task, report, dry_run=dry_run)
 
 
 def reset_demo(db: Session, report: SeedReport) -> None:
@@ -277,10 +250,8 @@ def reset_demo(db: Session, report: SeedReport) -> None:
 def run_seed(target: Path, *, dry_run: bool, reset: bool) -> SeedReport:
     """Use the shared session factory, with one transaction for the entire write."""
     report = SeedReport()
-    if dry_run and not target.exists():
-        for data in PROJECTS:
-            _seed_project(None, set(), data, report, dry_run=True)
-        return report
+    if not target.is_file():
+        raise SeedError("Database is not initialized. See docs/migrations.md.")
 
     from app.database.session import SessionLocal
 
@@ -288,23 +259,19 @@ def run_seed(target: Path, *, dry_run: bool, reset: bool) -> SeedReport:
     if bind is None or _sqlite_path(bind.url) != target:
         raise SeedError("The shared session factory is bound to a different database.")
 
-    if dry_run:
-        with SessionLocal() as db:
-            tables = set(inspect(db.connection()).get_table_names())
-            for data in PROJECTS:
-                _seed_project(db, tables, data, report, dry_run=True)
-        return report
-
     with SessionLocal.begin() as db:
         connection = db.connection()
-        # Serialize seed writers and include table creation in the same transaction.
-        connection.exec_driver_sql("BEGIN IMMEDIATE")
-        Base.metadata.create_all(connection)
+        connection.exec_driver_sql("BEGIN" if dry_run else "BEGIN IMMEDIATE")
+        try:
+            require_current_schema(connection)
+        except MigrationStateError as exc:
+            raise SeedError(
+                "Database must be at migration head. See docs/migrations.md."
+            ) from exc
         if reset:
             reset_demo(db, report)
-        tables = set(Base.metadata.tables)
         for data in PROJECTS:
-            _seed_project(db, tables, data, report, dry_run=False)
+            _seed_project(db, data, report, dry_run=dry_run)
     return report
 
 

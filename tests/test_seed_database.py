@@ -9,7 +9,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
-from app.database import session
+from app.database import migrations, session
 from app.models import Experiment, ExperimentStatus, Project, ProjectStatus, Task
 from app.models.task import TaskPriority, TaskStatus
 from scripts import seed_database
@@ -19,7 +19,7 @@ MODELS = (Project, Task, Experiment)
 
 
 @pytest.fixture
-def settings_for_seed(
+def unmigrated_seed_settings(
     monkeypatch: pytest.MonkeyPatch,
     database_engine: Engine,
     database_session_factory: sessionmaker[Session],
@@ -34,6 +34,13 @@ def settings_for_seed(
     monkeypatch.setattr(seed_database, "get_settings", lambda: settings)
     monkeypatch.setattr(session, "SessionLocal", database_session_factory)
     return settings
+
+
+@pytest.fixture
+def settings_for_seed(
+    unmigrated_seed_settings: Settings, migrated_database: None
+) -> Settings:
+    return unmigrated_seed_settings
 
 
 def counts(factory: sessionmaker[Session]) -> tuple[int, ...]:
@@ -122,14 +129,14 @@ def test_idempotency_repairs_missing_records_and_preserves_edits(
     assert counts(database_session_factory) == (4, 9, 6)
 
 
-def test_dry_run_does_not_create_file_or_change_existing_database(
+def test_dry_run_does_not_change_migrated_database(
     settings_for_seed: Settings,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     target = seed_database.validate_target(settings_for_seed)
-    assert not target.exists()
+    before = target.read_bytes()
     assert seed_database.main(["--dry-run"]) == 0
-    assert not target.exists()
+    assert target.read_bytes() == before
     assert "Would create: 3 projects, 9 tasks, 6 experiments" in capsys.readouterr().out
     assert seed_database.main([]) == 0
     capsys.readouterr()
@@ -141,14 +148,22 @@ def test_dry_run_does_not_create_file_or_change_existing_database(
     assert target.read_bytes() == before
 
 
-def test_dry_run_on_existing_empty_file(
-    settings_for_seed: Settings, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("existing", [True, False])
+def test_dry_run_refuses_uninitialized_database(
+    unmigrated_seed_settings: Settings,
+    capsys: pytest.CaptureFixture[str],
+    existing: bool,
 ) -> None:
-    target = seed_database.validate_target(settings_for_seed)
-    target.touch()
-    assert seed_database.main(["--dry-run"]) == 0
-    assert "Would create: 3 projects, 9 tasks, 6 experiments" in capsys.readouterr().out
-    assert target.read_bytes() == b""
+    target = seed_database.validate_target(unmigrated_seed_settings)
+    if existing:
+        target.touch()
+    with pytest.raises(SystemExit) as error:
+        seed_database.main(["--dry-run"])
+    assert error.value.code == 1
+    assert "docs/migrations.md" in capsys.readouterr().err
+    assert target.exists() == existing
+    if existing:
+        assert target.read_bytes() == b""
 
 
 @pytest.mark.parametrize("confirmation", ["incorrect", seed_database.CONFIRMATION])
@@ -168,17 +183,17 @@ def test_interactive_confirmation(
     monkeypatch.setattr("builtins.input", enter)
     confirmed = confirmation == seed_database.CONFIRMATION
     assert seed_database.main(["--reset"]) == (0 if confirmed else 1)
-    assert target.exists() == confirmed
+    assert target.exists()
 
 
 def test_yes_without_reset_is_rejected(
-    settings_for_seed: Settings, capsys: pytest.CaptureFixture[str]
+    unmigrated_seed_settings: Settings, capsys: pytest.CaptureFixture[str]
 ) -> None:
     with pytest.raises(SystemExit) as exc:
         seed_database.main(["--yes"])
     assert exc.value.code == 2
     assert "--yes requires --reset" in capsys.readouterr().err
-    assert not seed_database.validate_target(settings_for_seed).exists()
+    assert not seed_database.validate_target(unmigrated_seed_settings).exists()
 
 
 def test_reset_restores_eligible_values_and_preserves_unrelated_descendants(
@@ -301,13 +316,13 @@ def test_ambiguous_demo_keys_abort_without_modifying_existing_database(
     ],
 )
 def test_unsafe_settings_are_rejected_before_session(
-    settings_for_seed: Settings,
+    unmigrated_seed_settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     changes: dict[str, str | None],
     message: str,
 ) -> None:
-    settings = settings_for_seed.model_copy(update=changes)
+    settings = unmigrated_seed_settings.model_copy(update=changes)
     monkeypatch.setattr(seed_database, "get_settings", lambda: settings)
     monkeypatch.setattr(
         seed_database,
@@ -320,17 +335,17 @@ def test_unsafe_settings_are_rejected_before_session(
     output = capsys.readouterr().err
     assert message in output
     assert "secret" not in output
-    assert not seed_database.validate_target(settings_for_seed).exists()
+    assert not seed_database.validate_target(unmigrated_seed_settings).exists()
 
 
 def test_matching_test_database_is_rejected_even_with_relative_path(
-    settings_for_seed: Settings,
+    unmigrated_seed_settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    settings_for_seed.test_database_url = "sqlite:///./researchflow-test.db"
+    unmigrated_seed_settings.test_database_url = "sqlite:///./researchflow-test.db"
     monkeypatch.setattr(
         seed_database,
         "run_seed",
@@ -364,3 +379,28 @@ def test_seed_target_is_distinct_from_another_isolated_database(
         assert inspect(other).get_table_names() == []
     finally:
         other.dispose()
+
+
+@pytest.mark.parametrize("state", ["older", "unknown"])
+def test_seed_refuses_incompatible_revision(
+    settings_for_seed: Settings,
+    database_engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    state: str,
+) -> None:
+    if state == "older":
+        monkeypatch.setattr(migrations, "expected_heads", lambda: frozenset({"next"}))
+    else:
+        with database_engine.begin() as connection:
+            connection.exec_driver_sql(
+                "UPDATE alembic_version SET version_num = 'unknown'"
+            )
+    target = seed_database.validate_target(settings_for_seed)
+    before = target.read_bytes()
+    for args in ([], ["--dry-run"], ["--reset", "--yes"]):
+        with pytest.raises(SystemExit) as error:
+            seed_database.main(args)
+        assert error.value.code == 1
+        assert "must be at migration head" in capsys.readouterr().err
+        assert target.read_bytes() == before

@@ -21,9 +21,11 @@
 | `app/database/` | Shared engine, session factory and dependency, base, and UTC type |
 | `app/core/` | Environment settings, API parameter bounds, exception mapping, and logging |
 
-The lifespan initializes missing tables with `Base.metadata.create_all` and
-disposes the engine at shutdown. `/health` reports application liveness and
-version. `/ready` also checks that the database answers a trivial query.
+Alembic applies schema changes through an explicit deployment command. The
+lifespan configures logging and disposes the engine at shutdown. `/health`
+reports liveness and version. `/ready` checks database connectivity and
+compares recorded revisions with the installed migration heads. See the
+[migration guide](migrations.md) for initialization and legacy adoption.
 
 ## Database model
 

@@ -68,7 +68,7 @@ jobs:
         run: ruff format --check .
 
       - name: Compile Python sources
-        run: python -m compileall -q app scripts tests
+        run: python -m compileall -q app scripts migrations tests
 
       - name: Run tests with coverage
         env:

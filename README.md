@@ -54,6 +54,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
@@ -66,6 +67,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 cp .env.example .env
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
@@ -88,15 +90,16 @@ your local database. Keep your actual `.env` out of Git.
 
 ### Database initialization
 
-From the repository root, the default database is `researchflow.db`. FastAPI's
-lifespan creates missing tables using the shared SQLAlchemy engine. SQLite
-foreign keys are enabled per connection. The timestamp type stores UTC and
-restores timezone-aware values on reads. Schema migrations are outside the
-current release scope.
+Run `alembic upgrade head` to initialize a fresh database. For an existing
+unversioned SQLite database, follow the [migration guide](docs/migrations.md)
+to verify the schema, create a backup, and adopt the baseline before upgrading.
+The default file is `researchflow.db` in the repository root. SQLite foreign
+keys are enabled per connection and the ORM restores UTC-aware timestamps.
 
 ### Running the demonstration database
 
-From the repository root with the virtual environment active:
+After migrating, run these commands from the repository root with the virtual
+environment active:
 
 ```text
 python -m scripts.seed_database
@@ -146,7 +149,7 @@ python -m pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail
 ruff check .
 ruff format --check .
 python -m pip check
-python -m compileall -q app scripts tests
+python -m compileall -q app scripts migrations tests
 python -m pip_audit --strict --progress-spinner off
 ```
 
@@ -166,9 +169,10 @@ app/
   routers/        Health, projects, tasks, and experiments
   schemas/        Request and response models, including project summary
   services/       CRUD, ownership checks, and statistics
-scripts/          Seed CLI and synthetic dataset
+migrations/       Alembic environment and schema revisions
+scripts/          Legacy adoption, seed CLI, and synthetic dataset
 tests/            Database, API, seed, and reliability tests
-docs/             Architecture, API reference, CI, and seeding guides
+docs/             Architecture, API reference, migrations, CI, and seeding
 .github/          CI workflow and Dependabot configuration
 ```
 
@@ -177,8 +181,8 @@ docs/             Architecture, API reference, CI, and seeding guides
 This is a SQLite-focused backend. Authentication, user management, a
 frontend, and ML execution are outside the release scope. PostgreSQL is not
 configured or verified for this release. Run the unauthenticated service on
-a trusted local network boundary. Possible future work includes authentication,
-schema migrations, and a supported PostgreSQL profile.
+a trusted local network boundary. Possible future work includes authentication
+and a supported PostgreSQL profile.
 
 ## License and contribution
 
