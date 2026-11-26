@@ -230,3 +230,8 @@ def test_openapi_documents_project_routes_and_empty_delete(client: TestClient) -
     item = paths[f"{PROJECTS}/{{project_id}}"]
     assert set(item) == {"get", "patch", "delete"}
     assert "content" not in item["delete"]["responses"]["204"]
+
+
+def test_project_create_rejects_unknown_fields(client: TestClient) -> None:
+    payload = {"title": "Research", "start_date": "2026-01-01", "desciption": "Typo"}
+    assert client.post("/api/v1/projects", json=payload).status_code == 422

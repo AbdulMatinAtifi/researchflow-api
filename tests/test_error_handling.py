@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+import httpx2
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -11,6 +12,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import main
+from app.core.body_limit import MAX_BODY_BYTES
 from app.database import session
 from app.models import Project
 from app.services import project_service
@@ -324,3 +326,21 @@ def test_openapi_documents_errors_and_bodyless_delete(client: TestClient) -> Non
         assert {"204", "404", "409", "422", "500"} <= item["delete"]["responses"].keys()
         assert "content" not in item["delete"]["responses"]["204"]
     assert client.get("/docs").status_code == 200
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("method", ["POST", "PATCH"])
+async def test_body_limit_counts_streamed_bytes_without_content_length(
+    method: str,
+) -> None:
+    async def body():
+        yield b"x" * MAX_BODY_BYTES
+        yield b"x"
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=main.app), base_url="http://test"
+    ) as client:
+        path = PROJECTS if method == "POST" else f"{PROJECTS}/1"
+        response = await client.request(method, path, content=body())
+    assert "content-length" not in response.request.headers
+    assert response.status_code == 413

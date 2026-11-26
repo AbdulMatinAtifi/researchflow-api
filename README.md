@@ -69,6 +69,8 @@ cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
+HTTP error responses omit debug tracebacks.
+
 The example configuration uses development mode and a local SQLite file.
 Keep `RESEARCHFLOW_ENVIRONMENT=development` and, for seeding,
 `APP_ENV=development`. If you change `RESEARCHFLOW_DATABASE_URL`, point it at
@@ -77,13 +79,12 @@ your local database. Keep your actual `.env` out of Git.
 | Setting | Default |
 | --- | --- |
 | `RESEARCHFLOW_APP_NAME` | `ResearchFlow API` |
-| `RESEARCHFLOW_APP_VERSION` | `1.0.0` |
+| `RESEARCHFLOW_APP_VERSION` | `1.0.1` |
 | `RESEARCHFLOW_ENVIRONMENT` | `development` |
 | `RESEARCHFLOW_DATABASE_URL` | `sqlite:///./researchflow.db` |
 | `RESEARCHFLOW_LOG_LEVEL` | `INFO` |
 | `APP_ENV` | Unset. The example opts in to development seeding. |
 | `RESEARCHFLOW_TEST_DATABASE_URL` | Unset. Set it to protect a test database from the seed command. |
-| `RESEARCHFLOW_DEBUG` | `false`. HTTP debug tracebacks are disabled. |
 
 ### Database initialization
 

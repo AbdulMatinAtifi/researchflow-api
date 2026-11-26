@@ -352,3 +352,48 @@ def test_openapi_and_existing_routes(client: TestClient) -> None:
     assert "content" not in item["delete"]["responses"]["204"]
     assert set(paths[PROJECTS]) == {"get", "post"}
     assert set(paths[f"{PROJECTS}/{{project_id}}/tasks"]) == {"get", "post"}
+
+
+@pytest.mark.parametrize("field", ["parameters", "metrics"])
+def test_json_limits_on_create_and_patch(
+    client: TestClient, parent: tuple[int, int], field: str
+) -> None:
+    path = collection(parent[0])
+    overhead = len(json.dumps({"x": ""}, separators=(",", ":")).encode("utf-8"))
+    allowed = {"x": "é" * ((64 * 1024 - overhead) // 2) + "a" * (overhead % 2)}
+    experiment = create_experiment(client, parent, **{field: allowed})
+    item = f"{EXPERIMENTS}/{experiment['id']}"
+    nested = []
+    for _ in range(30):
+        nested = [nested]
+    allowed_depth = {"x": nested}
+    create_experiment(client, parent, **{field: allowed_depth})
+    assert client.patch(item, json={field: allowed_depth}).status_code == 200
+    assert client.patch(item, json={field: allowed}).status_code == 200
+    for value in ({"x": allowed["x"] + "a"}, {"x": [nested]}):
+        payload = {**RECORD, "task_id": parent[1], field: value}
+        assert client.post(path, json=payload).status_code == 422
+        assert client.patch(item, json={field: value}).status_code == 422
+    assert client.get(item).json()[field] == allowed
+
+
+def test_very_deep_json_is_rejected_safely(
+    client: TestClient, parent: tuple[int, int]
+) -> None:
+    experiment = create_experiment(client, parent)
+    deep = '{"x":' + "[" * 400 + "0" + "]" * 400 + "}"
+    headers = {"content-type": "application/json"}
+    path = collection(parent[0])
+    fields = json.dumps({**RECORD, "task_id": parent[1]})[:-1]
+    responses = [
+        client.post(
+            path, content=fields + ',"parameters":' + deep + "}", headers=headers
+        ),
+        client.patch(
+            f"{EXPERIMENTS}/{experiment['id']}",
+            content='{"metrics":' + deep + "}",
+            headers=headers,
+        ),
+    ]
+    for response in responses:
+        assert response.status_code == 422

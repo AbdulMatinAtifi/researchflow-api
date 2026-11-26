@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.1 — 2026-11-26
+
+- Project creation rejects unknown fields. Clients must remove extra keys.
+- Experiment JSON objects have UTF-8 size and nesting limits. Write requests over 512 KiB return 413.
+- Removed the inactive debug setting. Existing environment entries are ignored.
+- Run Python 3.12 checks on Ubuntu and Windows.
+
 ## v1.0.0
 
 - FastAPI foundation with environment-based settings, health reporting, Swagger UI, and OpenAPI.

@@ -10,6 +10,7 @@ The API has no authentication. Use it within a trusted local environment.
 - Path IDs and the experiment-list `task_id` filter are positive integers
   up to 9,223,372,036,854,775,807. Experiment creation requires an integer JSON
   `task_id`.
+- Write request bodies are limited to 512 KiB. Oversized requests return 413.
 - Send JSON objects for write requests. Dates are shown as `YYYY-MM-DD`.
   `created_at` and `updated_at` are UTC timestamps set by the server.
 - PATCH updates only supplied fields. Omitted fields keep their current values.
@@ -36,7 +37,7 @@ The API has no authentication. Use it within a trusted local environment.
 Default release response:
 
 ```json
-{"status": "ok", "version": "1.0.0"}
+{"status": "ok", "version": "1.0.1"}
 ```
 
 The endpoint reports process liveness. Database readiness is outside its scope.
@@ -161,6 +162,9 @@ Create requires `task_id`, `name`, and `research_method`. Name and method are
 trimmed and non-empty, with limits of 200 and 150 characters. `status` defaults
 to `planned`. `parameters` and `metrics` default to empty JSON objects.
 Nested JSON values are supported, with string object keys and finite numbers.
+Each object is limited to 64 KiB as compact UTF-8 JSON and 32 container levels,
+including the outer object. These limits apply to both create and update.
+SQLite may store a larger escaped representation.
 An update replaces a supplied object in full. Send `{}` to clear it.
 Optional `notes` is nullable and limited to 5,000 characters. PATCH rejects
 reassignment to another task. A list filter for a task outside the project
@@ -243,6 +247,7 @@ two decimals, or `0.0` when the total is zero.
 | --- | --- |
 | 404 | A missing resource or ownership mismatch returns a string such as `{"detail":"Task not found"}`. |
 | 409 | An integrity conflict returns `{"detail":"The operation conflicts with database constraints."}`. |
+| 413 | A write request exceeds the body size limit. |
 | 422 | Request validation returns an array of field errors. An invalid effective Project PATCH date range returns `{"detail":"end_date cannot be earlier than start_date"}`. |
 | 500 | An unexpected failure returns `{"detail":"An unexpected error occurred."}`. |
 

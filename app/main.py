@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.core.api import SERVER_ERROR
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import get_settings
 from app.core.exceptions import (
     ApplicationError,
@@ -49,6 +50,7 @@ app = FastAPI(
     responses=SERVER_ERROR,
     lifespan=lifespan,
 )
+app.add_middleware(BodyLimitMiddleware)
 app.add_exception_handler(ApplicationError, application_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.add_exception_handler(ResponseValidationError, response_validation_error_handler)

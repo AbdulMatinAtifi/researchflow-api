@@ -22,12 +22,31 @@ from app.models.experiment import (
     ExperimentStatus,
 )
 
+MAX_JSON_BYTES = 64 * 1024
+MAX_JSON_DEPTH = 32
+
 
 def require_serializable(value: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    containers = [(value, 1)]
+    while containers:
+        container, depth = containers.pop()
+        if depth > MAX_JSON_DEPTH:
+            raise ValueError(f"JSON nesting exceeds {MAX_JSON_DEPTH} levels")
+        children = container.values() if isinstance(container, dict) else container
+        containers.extend(
+            (child, depth + 1) for child in children if isinstance(child, (dict, list))
+        )
+
     try:
-        json.dumps(value, allow_nan=False)
+        encoded_size = len(
+            json.dumps(
+                value, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+            ).encode("utf-8")
+        )
     except (TypeError, ValueError, OverflowError, RecursionError) as exc:
         raise ValueError("Use JSON values with finite numbers") from exc
+    if encoded_size > MAX_JSON_BYTES:
+        raise ValueError(f"JSON exceeds {MAX_JSON_BYTES} serialized bytes")
     return value
 
 

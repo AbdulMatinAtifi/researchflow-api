@@ -16,8 +16,12 @@ concurrency:
 
 jobs:
   quality:
-    name: Quality checks (Python 3.12)
-    runs-on: windows-latest
+    name: Quality checks (Python 3.12, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
 
     steps:
@@ -36,12 +40,23 @@ jobs:
             requirements-dev.txt
 
       - name: Install development dependencies
-        id: install
+        if: runner.os == 'Windows'
+        shell: pwsh
         run: |
           python -m venv .venv
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -m pip install -r requirements-dev.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           (Resolve-Path .venv/Scripts).Path >> $env:GITHUB_PATH
-          .venv/Scripts/python.exe -m pip install -r requirements-dev.txt
+
+      - name: Install development dependencies on Ubuntu
+        if: runner.os == 'Linux'
+        id: install-linux
+        shell: bash
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-dev.txt
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Verify dependency consistency
         run: python -m pip check
@@ -67,11 +82,11 @@ jobs:
         if: ${{ !cancelled() && hashFiles('coverage.xml') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-xml
+          name: coverage-xml-${{ matrix.os }}
           path: coverage.xml
           retention-days: 7
           if-no-files-found: error
 
       - name: Audit installed dependencies
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.install-linux.outcome == 'success' }}
         run: python -m pip_audit --strict --progress-spinner off

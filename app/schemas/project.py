@@ -23,6 +23,8 @@ type ProjectDescription = Annotated[
 
 
 class ProjectCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     title: ProjectTitle
     description: ProjectDescription | None = None
     status: ProjectStatus = ProjectStatus.PLANNED
