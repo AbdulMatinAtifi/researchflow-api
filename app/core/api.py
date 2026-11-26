@@ -18,3 +18,4 @@ class ErrorResponse(BaseModel):
 NOT_FOUND = {404: {"model": ErrorResponse, "description": "Resource not found"}}
 CONFLICT = {409: {"model": ErrorResponse, "description": "Database integrity conflict"}}
 SERVER_ERROR = {500: {"model": ErrorResponse, "description": "Unexpected server error"}}
+NOT_READY = {503: {"model": ErrorResponse, "description": "Service not ready"}}

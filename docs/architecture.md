@@ -23,7 +23,7 @@
 
 The lifespan initializes missing tables with `Base.metadata.create_all` and
 disposes the engine at shutdown. `/health` reports application liveness and
-version.
+version. `/ready` also checks that the database answers a trivial query.
 
 ## Database model
 
