@@ -38,13 +38,13 @@ The API has no authentication. Use it within a trusted local environment.
 Default release response:
 
 ```json
-{"status": "ok", "version": "1.0.1"}
+{"status": "ok", "version": "1.1.0"}
 ```
 
 `GET /health` reports process liveness only and never touches the database.
 
 `GET /ready` runs `SELECT 1` and checks that the recorded revisions match the
-installed Alembic heads. Success returns `{"status": "ready", "version": "1.0.1"}`.
+installed Alembic heads. Success returns `{"status": "ready", "version": "1.1.0"}`.
 Unavailable databases and missing or incompatible revision metadata return
 `503` with `{"detail": "Service is not ready."}`. Logs record only the exception
 type. Use `/health` for liveness probes and `/ready` for readiness probes.

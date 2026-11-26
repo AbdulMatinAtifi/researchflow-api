@@ -1,18 +1,40 @@
 # Changelog
 
-## Unreleased
+## v1.1.0 — 2026-11-26
 
-- Initialize SQLite with Alembic before starting the application or seeding.
-  Existing databases can verify their schema and adopt the baseline with a backup.
-- Readiness now requires the database revision to match the installed Alembic head.
+### Added
 
-- Added `GET /ready`, which checks the database with a trivial query and returns
-  `503` with a generic body when it fails. `/health` remains liveness only.
-- Added project-scoped experiment item routes:
-  `GET`, `PATCH`, and `DELETE /api/v1/projects/{project_id}/experiments/{experiment_id}`.
-  An experiment requested under the wrong project returns `404`.
-- Deprecated the unscoped `/api/v1/experiments/{experiment_id}` routes. They keep
-  working unchanged and are removed only in the next major API version.
+- Project-scoped GET, PATCH, and DELETE routes for experiment items. Requests
+  under the wrong project return 404. The original routes remain available as
+  deprecated aliases and will be removed only in a major API version.
+- Database readiness endpoint and SQLite migrations with Alembic 1.20.1.
+- Verified legacy schema adoption with a SQLite backup and an explicit baseline
+  stamp. Migration tests cover schema equivalence, adoption, and backup restore.
+- Migration and recovery instructions for Windows and Linux. Migration
+  integration tests run in both Python 3.12 CI jobs.
+
+### Changed
+
+- SQLite initialization and upgrades are explicit operations. FastAPI startup
+  no longer creates tables. All seed modes require a database at migration head.
+- `/ready` requires database connectivity and the installed migration revision.
+  `/health` remains independent of the database.
+- Cumulative changes since v1.0.0 include Windows and Ubuntu CI, stricter
+  validation for unknown project creation fields, experiment JSON limits, and
+  a request body size limit. See v1.0.1 below for the original changes.
+
+### Upgrade
+
+For a fresh SQLite database, run `alembic upgrade head` before starting the API
+or seeding. For an existing unversioned database, stop all writers, run
+`python -m scripts.adopt_database` to verify the schema, then run it with
+`--adopt` to confirm the target, create a verified backup, and stamp the
+baseline. Run `alembic upgrade head` and `alembic current --check-heads`,
+then start the API and confirm `/ready` returns 200.
+
+Existing CRUD routes and response contracts are preserved in v1.1.0.
+The database initialization workflow has changed. See the
+[migration guide](docs/migrations.md) and [API reference](docs/api.md).
 
 ## v1.0.1 — 2026-11-26
 

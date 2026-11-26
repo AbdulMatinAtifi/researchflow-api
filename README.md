@@ -81,7 +81,7 @@ your local database. Keep your actual `.env` out of Git.
 | Setting | Default |
 | --- | --- |
 | `RESEARCHFLOW_APP_NAME` | `ResearchFlow API` |
-| `RESEARCHFLOW_APP_VERSION` | `1.0.1` |
+| `RESEARCHFLOW_APP_VERSION` | `1.1.0` |
 | `RESEARCHFLOW_ENVIRONMENT` | `development` |
 | `RESEARCHFLOW_DATABASE_URL` | `sqlite:///./researchflow.db` |
 | `RESEARCHFLOW_LOG_LEVEL` | `INFO` |
