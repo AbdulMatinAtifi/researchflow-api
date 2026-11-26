@@ -17,7 +17,7 @@ python -m pip install -r requirements-dev.txt
 python -m pip check
 ruff check .
 ruff format --check .
-python -m compileall -q app scripts tests
+python -m compileall -q app scripts migrations tests
 python -m pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=90
 python -m pip_audit --strict --progress-spinner off
 ```
@@ -34,7 +34,9 @@ To match CI's environment, set the following variables before testing.
 Use `$env:VARIABLE='value'` in PowerShell or `export VARIABLE='value'` in a
 Linux shell. Database fixtures create isolated temporary SQLite files where
 needed, including in seed tests. The configured application URL cannot point
-CI at a development database.
+CI at a development database. On both operating systems, the tests exercise
+Alembic upgrades, schema equivalence, verified adoption and backup restore,
+readiness, and seeding against migrated disposable databases.
 
 ## Coverage and dependency checks
 
