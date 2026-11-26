@@ -33,6 +33,7 @@ The API has no authentication. Use it within a trusted local environment.
 | Method and path | Purpose | Success | Errors |
 | --- | --- | --- | --- |
 | `GET /health` | Report application liveness and version. No parameters or body. | 200 with `status` and `version` | 500 |
+| `GET /ready` | Report whether the database answers a trivial query. No parameters or body. | 200 with `status` and `version` | 500, 503 |
 
 Default release response:
 
@@ -40,7 +41,15 @@ Default release response:
 {"status": "ok", "version": "1.0.1"}
 ```
 
-The endpoint reports process liveness. Database readiness is outside its scope.
+`GET /health` reports process liveness only and never touches the database.
+
+`GET /ready` runs one trivial query (`SELECT 1`) and returns
+`{"status": "ready", "version": "1.0.1"}` when the database answers. If the query
+fails, it returns `503` with `{"detail": "Service is not ready."}`. The response
+never includes driver messages, SQL, or file paths, and the server log records
+only the exception type. The check is cheap enough for frequent orchestrator
+probes. Use `/health` for liveness probes and `/ready` for readiness probes, so
+a database outage stops traffic without restarting the process.
 
 ## Projects
 
@@ -270,6 +279,7 @@ two decimals, or `0.0` when the total is zero.
 | 413 | A write request exceeds the body size limit. |
 | 422 | Request validation returns an array of field errors. An invalid effective Project PATCH date range returns `{"detail":"end_date cannot be earlier than start_date"}`. |
 | 500 | An unexpected failure returns `{"detail":"An unexpected error occurred."}`. |
+| 503 | `GET /ready` returns `{"detail":"Service is not ready."}` when the database check fails. |
 
 Example request-validation error for a missing title:
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added `GET /ready`, which checks the database with a trivial query and returns
+  `503` with a generic body when it fails. `/health` remains liveness only.
 - Added project-scoped experiment item routes:
   `GET`, `PATCH`, and `DELETE /api/v1/projects/{project_id}/experiments/{experiment_id}`.
   An experiment requested under the wrong project returns `404`.

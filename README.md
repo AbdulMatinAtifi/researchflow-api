@@ -115,12 +115,14 @@ See the [seed guide](docs/seed_data.md) for setup and safety details.
 ## API overview
 
 The default server is `http://127.0.0.1:8000`. Open [Swagger UI](http://127.0.0.1:8000/docs),
-[OpenAPI JSON](http://127.0.0.1:8000/openapi.json), or [health](http://127.0.0.1:8000/health).
+[OpenAPI JSON](http://127.0.0.1:8000/openapi.json), [health](http://127.0.0.1:8000/health),
+or [ready](http://127.0.0.1:8000/ready).
 The domain API is under `/api/v1`.
 
 | Methods | Path |
 | --- | --- |
 | GET | `/health` |
+| GET | `/ready` |
 | GET, POST | `/api/v1/projects` |
 | GET, PATCH, DELETE | `/api/v1/projects/{project_id}` |
 | GET | `/api/v1/projects/{project_id}/summary` |
