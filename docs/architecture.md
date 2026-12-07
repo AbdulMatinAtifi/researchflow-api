@@ -27,6 +27,26 @@ reports liveness and version. `/ready` checks database connectivity and
 compares recorded revisions with the installed migration heads. See the
 [migration guide](migrations.md) for initialization and legacy adoption.
 
+```mermaid
+sequenceDiagram
+    participant C as API client
+    participant R as FastAPI router
+    participant S as Service
+    participant D as SQLite via SQLAlchemy
+    C->>R: HTTP request
+    R->>R: Validate query, path, and body
+    R->>S: Validated input and request session
+    S->>D: Query or write
+    D-->>S: Data or database error
+    alt Write succeeds
+        S->>D: Commit transaction
+    else Write fails
+        S->>D: Roll back transaction
+    end
+    S-->>R: Result or error
+    R-->>C: Serialized response
+```
+
 ## Database model
 
 ```mermaid
