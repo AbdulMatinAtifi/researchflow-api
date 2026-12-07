@@ -3,9 +3,11 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from copy import copy
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
+from fastapi.routing import APIRoute
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.core.api import SERVER_ERROR
@@ -40,22 +42,40 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         logger.info("Shutting down %s", settings.app_name)
 
 
-app = FastAPI(
-    title=settings.app_name,
-    version=settings.app_version,
-    # Debug responses bypass the generic 500 handler in Starlette.
-    debug=False,
-    responses=SERVER_ERROR,
-    lifespan=lifespan,
-)
-app.add_middleware(BodyLimitMiddleware)
-app.add_exception_handler(ApplicationError, application_error_handler)
-app.add_exception_handler(RequestValidationError, validation_error_handler)
-app.add_exception_handler(ResponseValidationError, response_validation_error_handler)
-app.add_exception_handler(IntegrityError, integrity_error_handler)
-app.add_exception_handler(SQLAlchemyError, database_error_handler)
-app.add_exception_handler(Exception, unexpected_error_handler)
-app.include_router(health_router)
-app.include_router(projects_router, prefix="/api/v1")
-app.include_router(tasks_router, prefix="/api/v1")
-app.include_router(experiments_router, prefix="/api/v1")
+def create_app(*, read_only: bool = False) -> FastAPI:
+    """Construct the normal API or its read-only portfolio variant."""
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.app_version,
+        # Debug responses bypass the generic 500 handler in Starlette.
+        debug=False,
+        responses=SERVER_ERROR,
+        lifespan=lifespan,
+    )
+    app.add_middleware(BodyLimitMiddleware)
+    app.add_exception_handler(ApplicationError, application_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
+    app.add_exception_handler(
+        ResponseValidationError, response_validation_error_handler
+    )
+    app.add_exception_handler(IntegrityError, integrity_error_handler)
+    app.add_exception_handler(SQLAlchemyError, database_error_handler)
+    app.add_exception_handler(Exception, unexpected_error_handler)
+    for router, prefix in (
+        (health_router, ""),
+        (projects_router, "/api/v1"),
+        (tasks_router, "/api/v1"),
+        (experiments_router, "/api/v1"),
+    ):
+        if read_only:
+            router = copy(router)
+            router.routes = [
+                route
+                for route in router.routes
+                if isinstance(route, APIRoute) and route.methods <= {"GET", "HEAD"}
+            ]
+        app.include_router(router, prefix=prefix)
+    return app
+
+
+app = create_app()
