@@ -1,8 +1,10 @@
 # ResearchFlow API
 
-A RESTful Research Project and Experiment Management System built with Python and FastAPI.
+A REST API for managing research projects, tasks, and experiment records with FastAPI, SQLAlchemy, and Alembic.
 
 [![CI](https://github.com/AbdulMatinAtifi/researchflow-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AbdulMatinAtifi/researchflow-api/actions/workflows/ci.yml)
+
+[Stable release v1.1.0](https://github.com/AbdulMatinAtifi/researchflow-api/releases/tag/v1.1.0) · [API reference](docs/api.md) · [Migration guide](docs/migrations.md)
 
 ## Overview
 
@@ -19,7 +21,7 @@ the current database records.
 - JSON experiment parameters and metrics, with UTC-aware creation and update timestamps.
 - Validated inputs, centralized error responses, and explicit transaction rollback.
 - A development-only seed command with preview and guarded reset.
-- Automated tests, coverage enforcement, and dependency security auditing.
+- Explicit SQLite migrations and verified backup and adoption for legacy databases.
 
 ## Technology stack
 
@@ -27,6 +29,7 @@ the current database records.
 | --- | --- |
 | Python | 3.12 |
 | FastAPI / Uvicorn | 0.148.0 / 0.38.0 |
+| Alembic | 1.20.1 |
 | SQLAlchemy / SQLite | 2.0.44 / SQLite bundled with Python |
 | Pydantic / pydantic-settings | 2.12.5 / 2.14.2 |
 | Pytest / HTTPX2 / Ruff | 9.0.3 / 2.16.2 / 0.14.14 |
@@ -115,12 +118,20 @@ A reset matches exact demo names, preserves parents with unrelated children,
 and requires typed confirmation unless `--yes` is supplied with `--reset`.
 See the [seed guide](docs/seed_data.md) for setup and safety details.
 
+## Try the demo
+
+On a freshly migrated local database, run `python -m scripts.seed_database`
+before starting Uvicorn. In Swagger UI, open `GET /api/v1/projects`, choose
+a demo project ID, then run `GET /api/v1/projects/{project_id}/summary` and
+`GET /api/v1/projects/{project_id}/experiments`. The responses show progress
+counts and illustrative experiment metrics from synthetic records.
+
 ## API overview
 
 The default server is `http://127.0.0.1:8000`. Open [Swagger UI](http://127.0.0.1:8000/docs),
 [OpenAPI JSON](http://127.0.0.1:8000/openapi.json), [health](http://127.0.0.1:8000/health),
 or [ready](http://127.0.0.1:8000/ready).
-The domain API is under `/api/v1`.
+The API exposes 18 current operations, including liveness and readiness, plus three deprecated experiment aliases.
 
 | Methods | Path |
 | --- | --- |
@@ -156,7 +167,7 @@ python -m pip_audit --strict --progress-spinner off
 GitHub Actions runs these checks on pushes to `main`, pull requests targeting
 `main`, and manual dispatch. CI enforces 90% application coverage and retains
 the XML artifact for seven days. Dependabot checks pip and Actions weekly.
-Deployment is manual.
+At the v1.1.0 release, 238 tests passed with 98.40% application coverage. [Release CI run](https://github.com/AbdulMatinAtifi/researchflow-api/actions/runs/45790897675)
 
 ## Project structure
 
