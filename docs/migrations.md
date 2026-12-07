@@ -5,6 +5,21 @@ starting the application or seeding data. The commands read the same
 `RESEARCHFLOW_DATABASE_URL` as the application. Stop the application and other
 writers before upgrading an existing database.
 
+```mermaid
+flowchart TD
+    A["Stop writers and identify the database"] --> B["Run read-only adoption verifier"]
+    B -->|Empty or missing file| G["alembic upgrade head"]
+    B -->|Matching unversioned schema| C["Confirm adoption"]
+    C --> D["Verify schema again under writer lock"]
+    D --> E["Create and verify SQLite backup"]
+    E --> F["Stamp the baseline in the locked transaction"]
+    F --> G
+    B -->|Known migrated revision| H["Back up before applying upgrades"]
+    H --> G
+    B -->|Schema mismatch or unknown revision| I["Stop and investigate"]
+    G --> J["Check migration head and GET /ready"]
+```
+
 ## Fresh installation
 
 These examples assume a fresh checkout and a new SQLite database. If the
