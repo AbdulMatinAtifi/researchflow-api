@@ -16,6 +16,8 @@ aliases. [Release verification](https://github.com/AbdulMatinAtifi/researchflow-
 
 <a id="installation-and-startup"></a>
 
+[Try the live read-only demo](https://researchflow-readonly-demo-production.up.railway.app/docs) with synthetic research data.
+
 ## Quick start
 
 Clone the repository and create a Python 3.12 virtual environment.
