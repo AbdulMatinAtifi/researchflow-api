@@ -19,16 +19,35 @@ Open `http://127.0.0.1:8000/docs`. Check `/health`, `/ready`,
 Sending POST, PATCH, or DELETE to a corresponding read-only path returns 405.
 The launcher owns the temporary database. It needs no configured database URL.
 
-## Deploy after approval
+## Deploy on Render
 
-1. In your Render account, connect only this repository. It can remain private.
-2. Use the reviewed demo branch and its `render.yaml`. Review the proposed
-   Free web service and current charges before applying the Blueprint.
-3. Leave automatic deployments off. Use the provided start command and
-   `/ready` health check. Supply no credentials or real data.
-4. Test the assigned HTTPS URL. Verify reads, the OpenAPI schema, and rejection
-   of POST, PATCH, and DELETE before sharing it. Restart once and verify the
-   synthetic records reappear.
+In Render, authorize access only to `AbdulMatinAtifi/researchflow-api`. The
+GitHub repository can remain private even though the demo service is public.
+Create a Blueprint from the repository's `main` branch using `render.yaml`,
+or create a native Python Web Service with these settings:
+
+| Setting | Value |
+| --- | --- |
+| Branch and root directory | `main`, repository root |
+| Instance | Free |
+| Automatic deploys | Off |
+| Build command | `python -m pip install -r requirements.txt` |
+| Start command | `python -m scripts.run_demo --host 0.0.0.0` |
+| Health check path | `/ready` |
+| Environment variable | `PYTHON_VERSION=3.12.10` |
+
+Render provides `PORT`, which the launcher reads automatically. Leave
+`RESEARCHFLOW_DATABASE_URL`, `RESEARCHFLOW_TEST_DATABASE_URL`, and `APP_ENV`
+unset in Render. The launcher selects a new SQLite file and supplies the seed
+settings itself. Use the launcher as the start command so the service starts
+with the synthetic, read-only database.
+
+Before sharing the assigned HTTPS address, verify that `/docs`, `/health`,
+`/ready`, and the project, task, experiment, and summary reads return 200.
+Inspect `/openapi.json` for GET-only operations. Send POST to
+`/api/v1/projects` and PATCH and DELETE to `/api/v1/projects/1`, and confirm
+all three return 405. Restart the service and confirm the synthetic records
+reappear.
 
 The free instance sleeps when idle and discards its local filesystem when it
 restarts. The launcher recreates the synthetic database, so the demo needs no
