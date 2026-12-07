@@ -7,6 +7,17 @@ dependencies once into a virtual environment on its dedicated runner. The pip ca
 requirements files as inputs. Runs for the same branch or pull request cancel
 superseded runs. The job has a 15-minute timeout.
 
+```mermaid
+flowchart LR
+    Event["Main push, PR to main, or manual run"] --> Matrix["Python 3.12 matrix"]
+    Matrix --> Windows["Windows"]
+    Matrix --> Ubuntu["Ubuntu"]
+    Windows --> Checks["Install and check dependencies, Ruff, compile, pytest"]
+    Ubuntu --> Checks
+    Checks --> Coverage["Enforce 90% app coverage and upload XML when produced"]
+    Ubuntu --> Audit["Strict installed-dependency audit"]
+```
+
 ## Local verification
 
 Run these commands from the repository root in an activated Python 3.12 virtual
