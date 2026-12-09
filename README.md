@@ -1,9 +1,10 @@
 # ResearchFlow API
 
-ResearchFlow is a FastAPI REST API for organizing research projects, tracking
-tasks, and recording experiment methods, parameters, and metrics. Project
-summaries give researchers a quick view of progress across tasks and
-experiments.
+![ResearchFlow API. One project branches into tasks, and each task can have its own experiments.](docs/images/researchflow-overview.svg)
+
+Which settings produced this result, and which research task did it answer? ResearchFlow keeps an experiment’s method, parameters, and evaluation metrics in one record, linked to the task and project that motivated it.
+
+[Explore the read-only demo](https://researchflow-readonly-demo-production.up.railway.app/docs) · [View a sample project summary](https://researchflow-readonly-demo-production.up.railway.app/api/v1/projects/1/summary) · [Read the architecture](docs/architecture.md)
 
 [![CI](https://github.com/AbdulMatinAtifi/researchflow-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AbdulMatinAtifi/researchflow-api/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB)](https://www.python.org/downloads/)
@@ -13,6 +14,16 @@ experiments.
 **Verified v1.1.0 baseline:** 238 tests passed with 98.40% application coverage.
 The release has 18 current API operations and three deprecated experiment
 aliases. [Release verification](https://github.com/AbdulMatinAtifi/researchflow-api/actions/runs/45790897675)
+
+## Follow one research question
+
+Start with the synthetic automotive parts project. Open its summary to see how many tasks are complete. Then open its experiments and inspect the settings and illustrative metrics for a matching method. Both views come from the same underlying records.
+
+| Engineering question | Design decision |
+| --- | --- |
+| Which project owns an experiment? | Each experiment references one task. Project queries join through that task, giving ownership a single source of truth. |
+| How current is a progress report? | SQL counts the matching tasks and experiments when the summary is requested. |
+| How can a researcher keep earlier records during an upgrade? | The adoption utility checks the legacy schema and verifies a SQLite backup before recording the baseline revision. |
 
 <a id="installation-and-startup"></a>
 
